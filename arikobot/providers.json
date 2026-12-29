@@ -1,0 +1,14 @@
+[
+  ["anthropic", "https://api.anthropic.com", "claude-haiku-5-5"],
+  ["openai", "https://api.openai.com/v1", "gpt-4o-mini"],
+  ["ollama", "http://localhost:11434/v1", "llama3.2"],
+  ["gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-helium"],
+  ["qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "qwen3.8-flash"],
+  ["deepseek", "https://api.deepseek.com", "deepseek-flash"],
+  ["kimi", "https://api.moonshot.ai/v1", "kimi-k3.1-pro"],
+  ["glm", "https://api.z.ai/api/paas/v4", "glm-5.3-flash"],
+  ["mistral", "https://api.mistral.ai/v1", "mistral-small-latest"],
+  ["groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-20b"],
+  ["xai", "https://api.x.ai/v1", "grok-4.7"],
+  ["openrouter", "https://openrouter.ai/api/v1", "openrouter/auto"]
+]

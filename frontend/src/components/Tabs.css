@@ -1,0 +1,8 @@
+/* Tabs.jsx: a tab row over one body; colours from the theme. */
+.bot-tabs{display:flex;flex-wrap:wrap;gap:2px;margin:14px 0 0;border-bottom:1px solid var(--line)}
+.bot-tabs [role=tab]{background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);padding:8px 12px;margin-bottom:-1px;cursor:pointer;font:inherit}
+.bot-tabs [role=tab]:hover{color:var(--text)}
+.bot-tabs [role=tab][aria-selected=true]{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+.bot-tabs [role=tab]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.bot-panel{padding-top:6px}
+.bot-panel>h4:first-child{margin-top:10px}

@@ -1,0 +1,9 @@
+/* ExcelSheet.jsx: the grid of the in-app sheet. A cell the keys are on has a ring; the cell being edited a thicker one on the field colour. */
+.xs-scroll{overflow:auto;max-height:58vh;max-width:100%}
+.xs td{padding:4px}
+.xs input{min-width:110px;width:100%}
+.xs input[readonly]{cursor:default}
+.xs input:focus{outline:2px solid var(--accent);outline-offset:-2px}
+.xs .xs-edit input{outline:3px solid var(--accent2);outline-offset:-3px;background:var(--sel)}
+.xs [aria-invalid=true]{border-color:var(--err)}
+.dlg .card > .pathrow button[aria-disabled=true]{opacity:.6;cursor:progress}

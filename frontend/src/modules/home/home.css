@@ -1,0 +1,104 @@
+/* Trang chủ: Tổng quan and Công việc. Tokens come from styles.css; everything here is prefixed hm- (or under .hm). */
+.hm{display:grid;grid-template-columns:minmax(0,1fr);gap:28px} /* a part is never wider than the page */
+.hm h3{margin:0 0 10px;font-size:16px}
+.hm .btn.sm{padding:5px 12px;font-size:13.5px}
+.hm .btn.quiet{background:none;border-color:transparent;color:var(--accent);margin-top:6px}
+.hm .btn:focus-visible,.hm-jump:focus-visible,.hm-link:focus-visible,.hm-tab:focus-visible,.hm .go:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.hm-cut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.hm-drop{display:flex;padding:28px;border:1.5px dashed var(--line);border-radius:var(--r);background:var(--panel);transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.hm-drop:hover,.hm-drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--sel) 45%,var(--panel))}
+.hm-drop>div{min-width:0;flex:1}
+.hm-drop h3{font-size:20px;margin:0}
+.hm-drop .hint{margin:6px 0 0}
+.hm-acts{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.hm-link{display:flex;gap:8px;flex:1;min-width:min(260px,100%);margin:0}
+.hm-link input{flex:1;min-width:0}
+button.hm-link{display:inline;flex:none;min-width:0;background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
+.hm-drop .err{margin:10px 0 0}
+
+.hm-cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;align-items:start}
+.hm-list,.hm-jumps{list-style:none;margin:0;padding:0}
+.hm-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px 12px;align-items:center;min-height:54px;padding:8px 0;border-top:1px solid var(--line)}
+.hm-row:first-child{border-top:0}
+.hm-main small,.hm-time{color:var(--mute);font-size:13px}
+.hm-main{min-width:0}
+.hm-name{display:flex;align-items:baseline;min-width:0;max-width:100%}
+.hm-tgt{flex:none;white-space:nowrap}
+.hm-main small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+.hm-time{white-space:nowrap}.hm-row>.hm-chip,.hm-row>.btn{justify-self:end;white-space:nowrap}
+.hm-chip{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-size:12.5px;white-space:nowrap}
+.hm-chip.done{color:var(--ok);border-color:currentColor;background:none}
+.hm-chip.error{color:var(--err);border-color:currentColor;background:none}
+.hm-chip.running{color:var(--accent);border-color:currentColor;background:none}
+.hm-jumps li+li{border-top:1px solid var(--line)}
+.hm-jump{display:flex;flex-direction:column;gap:2px;width:100%;padding:10px 4px;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer;border-radius:var(--rc)}
+.hm-jump:hover{background:var(--sel)}
+.hm-jump small{color:var(--mute);font-size:13px}
+
+.hm-facts{padding-top:18px;border-top:1px solid var(--line)}
+.hm-facts dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 24px;margin:0 0 6px}
+.hm-facts dt{font-size:13px;color:var(--mute)}
+.hm-facts dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+
+/* filter tabs of the jobs page */
+.hm-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.hm-tab{display:inline-flex;gap:6px;align-items:center;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--text);font:inherit;font-size:13.5px;cursor:pointer}
+.hm-tab small{color:var(--mute);font-size:12px}
+.hm-tab[aria-pressed=true]{background:var(--sel);border-color:var(--accent);font-weight:600}
+.hm-tab:hover{border-color:var(--accent)}
+
+@media (max-width:900px){
+  .hm-cols{grid-template-columns:minmax(0,1fr)}
+  .hm-facts dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:620px){
+  .hm-drop{padding:18px}
+  .hm-row{grid-template-columns:minmax(0,1fr) auto}
+  .hm-time{display:none}
+}
+@media (prefers-reduced-motion:reduce){.hm-drop{transition:none}}
+
+/* jobs page: the table scrolls on its own when the window is narrow */
+.hm-jobs{display:block}
+.hm-scroll{overflow-x:auto}
+.hm-scroll .lt{min-width:560px}
+.hm-scroll .lt td:nth-child(2){min-width:140px;overflow-wrap:anywhere}
+.hm-scroll .lt td:nth-child(1){white-space:nowrap}
+/* jobs page: a failure is the red pill and then the message; result links wrap as whole items */
+.hm-why{display:block;margin-top:4px;color:var(--err);font-size:13px;overflow-wrap:anywhere}
+.hm-scroll .hm-chip{white-space:normal;border-radius:14px;overflow-wrap:anywhere} /* a long status (English, a step and its time left) wraps in its cell instead of widening the table */
+#opened{scroll-margin-top:6px;min-height:60vh}#opened:focus{outline:0} /* room to scroll to it before the draft has loaded */
+.hm-files a{display:inline-block;margin:0 12px 2px 0;color:var(--accent);white-space:nowrap}
+
+/* the link of a page's header to its guide task (guide/GuideLink.jsx) */
+.page-head:has(.gd-link){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px}
+.page-head:has(.gd-link)>:is(h2,p){grid-column:1}
+.gd-link{grid-area:1/2;align-self:center;font-size:13.5px;white-space:nowrap}
+
+/* guide page: the tasks on the left under group headings (rows of pills when narrow), the open task's steps beside them */
+.gd{display:grid;grid-template-columns:15rem minmax(0,1fr);gap:28px;align-items:start}
+.gd-nav{position:sticky;top:72px;max-height:calc(100vh - 88px);overflow-y:auto;display:grid;gap:14px}
+.gd-nav h3{margin:0 0 4px;padding:0 12px;font-size:12.5px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.gd-tasks{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.gd-tasks a{display:block;padding:8px 12px;border-radius:var(--rc);color:var(--text);text-decoration:none}
+.gd-tasks a:hover{background:var(--sel)}
+.gd-tasks a[aria-current=true]{background:var(--sel);color:var(--accent);font-weight:600;box-shadow:inset 3px 0 0 var(--accent)}
+.gd-tasks a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px} /* inside: the list scrolls and would cut it off */
+.gd-body{min-height:100vh} /* room to bring the title up before the pictures of a task just opened have loaded */
+.gd-body h3{scroll-margin-top:6px;margin:0 0 6px;font-size:20px}
+.gd-body>.hint{margin:0;max-width:70ch}
+.gd-steps{display:grid;gap:22px;margin:18px 0 0;padding-left:1.6em}
+.gd-steps li::marker{font-weight:700;color:var(--accent)}
+.gd-steps p{margin:0 0 10px;line-height:1.55;max-width:70ch}
+.gd-steps img[hidden]{display:none!important}
+.gd-steps img{display:block;max-width:min(100%,760px);height:auto;border:1px solid var(--line);border-radius:var(--rc);background:var(--panel)}
+@media (max-width:900px){
+  .gd{grid-template-columns:minmax(0,1fr);gap:18px}
+  .gd-nav{position:static;max-height:none;overflow:visible;gap:10px}
+  .gd-nav h3{padding:0}
+  .gd-tasks{display:flex;flex-wrap:wrap;gap:6px}
+  .gd-tasks a{padding:5px 12px;border:1px solid var(--line);border-radius:999px;box-shadow:none}
+  .gd-tasks a[aria-current=true]{border-color:var(--accent);box-shadow:none}
+}

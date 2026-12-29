@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <ApplicationIcon>..\assets\icon.ico</ApplicationIcon>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>VideoTranslator</AssemblyName>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the remote visitors' page travels inside the program (Portal.cs) -->
+    <EmbeddedResource Include="Portal\index.html" LogicalName="portal.index.html" />
+    <EmbeddedResource Include="Portal\app.js" LogicalName="portal.app.js" />
+    <EmbeddedResource Include="Portal\style.css" LogicalName="portal.style.css" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 2.1 F3: the compose templates travel beside the server; Compose.TemplatesDir reads them from disk, not from resources -->
+    <Content Include="compose-templates\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- rust/vtcore, built by cargo and shipped next to the server -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Cargo Condition="Exists('$(USERPROFILE)\.cargo\bin\cargo.exe')">$(USERPROFILE)\.cargo\bin\cargo.exe</Cargo>
+    <Cargo Condition="'$(Cargo)' == ''">cargo</Cargo>
+  </PropertyGroup>
+  <Target Name="BuildVtCore" BeforeTargets="AssignTargetPaths">
+    <Exec Command="&quot;$(Cargo)&quot; build --release --quiet" WorkingDirectory="$(MSBuildProjectDirectory)\..\rust" />
+    <ItemGroup>
+      <None Include="$(MSBuildProjectDirectory)\..\rust\target\release\vtcore.dll" Link="vtcore.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+
+</Project>

@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <!-- Keep frozen ArikoBot.Setup untouched (it still pins PackageReference Version inline) -->
+    <ManagePackageVersionsCentrally Condition="'$(MSBuildProjectName)' != 'ArikoBot.Setup'">true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <PropertyGroup Label="SharedVersions">
+    <DotNetTenVersion>10.0.16</DotNetTenVersion>
+  </PropertyGroup>
+  <ItemGroup Label="App Dependencies">
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="$(DotNetTenVersion)" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="$(DotNetTenVersion)" />
+  </ItemGroup>
+</Project>

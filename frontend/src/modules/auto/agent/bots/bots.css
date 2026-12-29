@@ -1,0 +1,7 @@
+/* The bot editor's tables; colours from the theme. */
+#bot-list .on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--panel))}
+.bot-panel>.grid+.chk{margin-top:10px}
+.bot-log td{font-variant-numeric:tabular-nums}
+.bot-log .when{white-space:nowrap;color:var(--mute)}
+.bot-log .what{font-family:ui-monospace,Consolas,monospace;word-break:break-word}
+.bot-link{word-break:break-all}

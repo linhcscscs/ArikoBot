@@ -1,0 +1,12 @@
+[workspace]
+members = ["vtcore", "voice"]
+# voice needs MinGW's dlltool on PATH; the plain build stays without it
+default-members = ["vtcore"]
+resolver = "3"
+
+[profile.release]
+lto = true
+strip = true
+codegen-units = 1
+[profile.dev.package.voice]
+opt-level = 2

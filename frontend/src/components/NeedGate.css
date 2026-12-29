@@ -1,0 +1,10 @@
+/* The page gate and the option note (NeedGate.jsx). Colours come from the theme tokens, so light, dark and simple follow. */
+.need-gate{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:22px 24px;max-width:640px}
+.need-gate h3{margin:2px 0 0}
+.need-eyebrow{margin:0;color:var(--accent);font-size:11px;font-weight:650;letter-spacing:.08em;text-transform:uppercase}
+.need-part{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.need-part .res,.need-note .res{margin-top:10px}
+.need-note{margin-top:12px;padding:10px 12px;border:1px dashed var(--line2);border-radius:var(--rc);background:var(--panel2);font-size:13px}
+.need-note .hint{margin-top:4px}
+.need-note .pathrow{margin-top:8px!important}
+.need-note .btn{padding-block:6px}

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VideoTranslator backup: manifest.json inside the .zip",
+  "description": "A backup zip holds manifest.json, data.json (settings, agents, workflows, affiliate templates, bots, the product book with its links and imported reports (productBook), the income/expense book (ledger), the link page (bio), the published posts with their statistics (stats), the watched channels with the video ids already seen (channels: restored switched off and merged by link, an action whose workflow is missing cleared); keys and tokens only encrypted, and only in secret: also the webhook tokens and HTTP request headers of workflows, which the plain workflows carry empty) and files/<folder>/... Every entry except manifest.json must be listed here with its size and SHA-256, or the import is refused. An offline pack is the same format: data.json is empty and its items are downloadable parts (group part); it is installed from Settings > Components without the network, and a backup import skips such items.",
+  "type": "object",
+  "required": ["format", "version", "created", "data", "items"],
+  "properties": {
+    "format": { "const": "videotranslator-backup" },
+    "version": { "const": 1 },
+    "created": { "type": "string", "format": "date-time" },
+    "data": { "allOf": [{ "$ref": "#/$defs/file" }], "properties": { "path": { "const": "data.json" } } },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "group", "name", "files"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^(voices|profiles|speaker|hf|argos|easyocr|torch|tts|part)/[^/]+$" },
+          "group": { "enum": ["voices", "profiles", "models", "part"] },
+          "name": { "type": "string" },
+          "files": { "type": "array", "items": { "$ref": "#/$defs/file" } },
+          "specs": {
+            "type": "array",
+            "description": "Only for group part, and required there: the pinned pip requirements (name==version, maybe with a marker) the wheels were fetched for. An import refuses the whole pack when they differ from this app version's pins.",
+            "items": { "type": "string", "pattern": "^[A-Za-z0-9][^\\r\\n]{0,200}$" }
+          }
+        },
+        "if": { "properties": { "group": { "const": "part" } } },
+        "then": {
+          "required": ["specs"],
+          "properties": {
+            "id": { "pattern": "^part/[^/]+$" },
+            "files": { "items": { "properties": { "path": { "pattern": "^files/part/[^/]+/(wheels/[A-Za-z0-9][A-Za-z0-9._+!-]*\\.whl|models/[0-9]{1,2}/(f/[^/]+|d/.+))$" } } } }
+          }
+        },
+        "else": { "not": { "required": ["specs"] }, "properties": { "id": { "not": { "pattern": "^part/" } } } }
+      }
+    }
+  },
+  "$defs": {
+    "file": {
+      "type": "object",
+      "required": ["path", "size", "sha256"],
+      "properties": {
+        "path": { "type": "string", "description": "data.json, or files/<folder of the item id>/<relative path>. Only voice and model data files (.onnx .json .bin .txt .model .pt .pth .th .wav .mp3 .flac .yaml .yml .md .vocab) and refs/ entries. For a part: files/part/<part id>/wheels/<name>.whl, or files/part/<part id>/models/<n>/f/<name> (the part's n-th model is that one file) or models/<n>/d/<relative path> (a file inside its n-th model folder); no program files (.exe .dll .pyd .py ...), no '..', no absolute path." },
+        "size": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    }
+  }
+}

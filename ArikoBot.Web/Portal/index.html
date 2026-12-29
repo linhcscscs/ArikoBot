@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ariko Bot</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header><h1>Ariko Bot</h1><select id="ui" aria-label="Language"><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="zh">中文</option></select></header>
+  <p id="msg" role="status"></p>
+
+  <form id="signin" hidden>
+    <label for="code" data-t="code"></label>
+    <input id="code" type="password" autocomplete="current-password" required maxlength="40" placeholder="XXXX-XXXX-XXXX-XXXX">
+    <button data-t="enter"></button>
+  </form>
+
+  <div id="inside" hidden>
+    <p><span id="hello"></span> <button type="button" id="out" class="quiet" data-t="leave"></button></p>
+    <form id="upload">
+      <label for="what" data-t="what"></label>
+      <select id="what"><option value="video" data-t="video"></option><option value="images" data-t="images"></option></select>
+      <label for="file" data-t="file"></label>
+      <input id="file" type="file" required>
+      <div class="pair">
+        <div><label for="src" data-t="from"></label><select id="src"></select></div>
+        <div><label for="tgt" data-t="to"></label><select id="tgt"></select></div>
+      </div>
+      <label id="burn-row" class="check"><input id="burn" type="checkbox" checked> <span data-t="burn"></span></label>
+      <div id="kind-row" hidden><label for="kind" data-t="kind"></label><select id="kind"><option value="comic" data-t="comic"></option><option value="photo" data-t="photo"></option><option value="document" data-t="document"></option></select></div>
+      <p class="hint" id="limits"></p>
+      <button id="send" data-t="send"></button>
+      <progress id="sending" max="100" hidden></progress>
+    </form>
+    <h2 data-t="mine"></h2>
+    <ul id="jobs"></ul>
+  </div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

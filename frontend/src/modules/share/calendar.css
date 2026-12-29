@@ -1,0 +1,34 @@
+.cal-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.cal-bar h3{margin:0 8px 0 4px;min-width:150px;font-size:16px;text-transform:capitalize}
+.cal-filter{display:flex;flex-wrap:wrap;gap:8px}.cal-filter select{width:auto;min-width:120px}
+.cal-bar .on{border-color:var(--accent);background:var(--sel);color:var(--text)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal-head{font-size:12px;color:var(--mute);text-align:center;padding:2px 0;text-transform:capitalize}
+.cal-day{display:flex;flex-direction:column;align-items:stretch;gap:2px;text-align:left;min-height:96px;padding:4px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--rc);cursor:pointer;font:inherit;min-width:0;overflow:hidden}
+.cal-week .cal-day{min-height:220px}
+.cal-day.out{background:var(--panel2);color:var(--mute)}
+.cal-day.sel{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--sel)}
+.cal-day.over{border-style:dashed;border-color:var(--accent)}
+.cal-day:focus-visible,.cal-ent:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cal-num{font-size:12px;font-weight:600;align-self:flex-start;min-width:22px;height:22px;line-height:22px;text-align:center;border-radius:11px}
+.cal-day.today .cal-num{background:var(--accent);color:var(--on-accent,#fff)}
+.cal-ent{display:flex;flex-wrap:wrap;gap:0 4px;flex:none;align-items:center;font-size:11.5px;line-height:1.3;white-space:nowrap;overflow:hidden;border-left:3px solid var(--line2);padding:1px 3px;border-radius:3px;background:var(--panel2);color:var(--text)}
+.cal-ent[draggable=true]{cursor:grab}
+.cal-ent .t{flex:1 1 60px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cal-ent .tm{font-variant-numeric:tabular-nums;color:var(--mute)}
+.cal-mark{font-size:10px;font-weight:700;border:1px solid var(--line2);border-radius:3px;padding:0 2px;color:var(--mute)}
+.cal-more{font-size:11px;color:var(--mute)}
+.cal-s-scheduled{border-left-color:var(--accent)}.cal-s-done{border-left-color:var(--ok)}.cal-s-error{border-left-color:var(--err)}.cal-s-missed{border-left-color:var(--warn)}.cal-s-uploading{border-left-color:var(--mute)}
+.cal-ico-scheduled{color:var(--accent)}.cal-ico-done{color:var(--ok)}.cal-ico-error{color:var(--err)}.cal-ico-missed{color:var(--warn)}
+.cal-notes{margin:10px 0 0;padding:8px 12px;border:1px dashed var(--line2);border-radius:var(--rc);font-size:13px}
+.cal-notes ul{margin:4px 0 0;padding-left:18px}
+.cal-list{list-style:none;margin:0;padding:0}
+.cal-list li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.cal-list li:first-child{border-top:0}
+.cal-list .grow{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.cal-list input[type=datetime-local]{width:auto}
+@media (max-width:900px){.cal-day{min-height:84px;padding:3px}}
+@media (max-width:700px){.cal-ent .tm{display:none}}
+/* a phone: a day is 30 px wide, a post in it only its coloured line (the day's list below says the rest) */
+@media (max-width:480px){.cal-ent{height:6px;padding:0}.cal-ent>*{display:none}.cal-more{overflow-wrap:anywhere}}
+@media (prefers-reduced-motion:no-preference){.cal-day{transition:border-color .15s}}

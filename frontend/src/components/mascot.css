@@ -1,0 +1,414 @@
+/* Copied from .scratch/icon-v4/motions.css (the source of truth; the keyframes are described in MOTIONS.md there).
+   Do not edit here: change the source and copy it again. Where the mascot sits and which looks show it: styles.css. */
+/* Aries Neko v4 — motion set (18 motions).
+   Usage: <svg class="mascot m-idle" viewBox="0 0 256 256">…icon.svg content…</svg>
+   One motion class at a time on the root svg. Everything is scoped under .mascot.
+
+   How it is wired: each layer has fixed animation "slots" that read custom properties
+   (--m-head, --m-halo, …). A motion is only a list of those properties on the root, so
+   a motion never needs to know the artwork. The slow ring spin (m-spin, 20 s/turn) lives
+   on .ring in EVERY state and is never restarted, so switching motions does not make the
+   ring jump; faster states add extra rotation on the four flame layers instead.
+
+   Animated properties: rotate / scale / translate (the individual transform properties,
+   Chromium 104+), opacity, fill. Lengths are viewBox units (transform-box: view-box).
+
+   Each motion carries a machine-readable line used by build_demo.py:
+   @motion class | Vietnamese name | duration | loop or one-shot | Vietnamese "when used" */
+
+.mascot {
+  --m-out: cubic-bezier(.2, .75, .25, 1);
+  --m-pop: cubic-bezier(.3, 1.5, .5, 1);
+  --m-in: cubic-bezier(.6, 0, .9, .4);
+  overflow: visible; /* flares and jumps go up to 5% past the viewBox */
+}
+
+/* ---------- slots (origins from DESIGN.md) ---------- */
+.mascot :is(.ring, .fl1, .fl2, .fl3, .fl4, .disc, .halo, .bust, .body, .hair-back, .ears, .horns, .face,
+            .scarf, .hair-front, .eyes, .eyes-happy, .ear-l, .ear-r, .eye-l, .eye-r, .mouth, .ahoge, .tail) {
+  transform-box: view-box;
+}
+.mascot .ring {
+  transform-origin: 128px 128px;
+  animation: m-spin 20s linear infinite, var(--m-ring, none);
+  animation-play-state: var(--m-spin-state, running), running;
+}
+.mascot :is(.fl1, .fl2, .fl3, .fl4) {
+  transform-origin: 128px 128px;
+  animation: var(--m-fl, none), var(--m-fc, none);
+  /* --i staggers the four flame layers so they never move in phase */
+  animation-delay: calc(var(--m-fl-d, 0s) + var(--i) * var(--m-fl-step, 0s)), calc(var(--i) * var(--m-fc-step, 0s));
+}
+.mascot .fl1 { --i: 0; --hotter: #ff5544; --cold: #4a5878; --cold2: #5a6a8e; --flash: #ffd23f; --warn: #ff8a1f; }
+.mascot .fl2 { --i: 1; --hotter: #ffa530; --cold: #6f7f9f; --cold2: #8090b0; --flash: #ffe27a; --warn: #ffb02e; }
+.mascot .fl3 { --i: 2; --hotter: #ffe066; --cold: #9aa8c2; --cold2: #aab7ce; --flash: #fff3b0; --warn: #ffe066; }
+.mascot .fl4 { --i: 3; --hotter: #fffbe0; --cold: #cfd8e8; --cold2: #e3e9f4; --flash: #ffffff; --warn: #fff8d0; }
+.mascot .disc { transform-origin: 128px 128px; animation: var(--m-disc, none); }
+.mascot .halo { transform-origin: 128px 30px; animation: var(--m-halo, none); }
+.mascot .bust { transform-origin: 128px 170px; animation: var(--m-bust, none); }
+/* body stretches from the bottom of the disc so the porthole never shows a gap */
+.mascot .body { transform-origin: 128px 216px; animation: var(--m-body, none); }
+/* "head" = every bust layer except the body; same transform + same origin = one rigid piece (pivot: neck) */
+.mascot :is(.hair-back, .ears, .horns, .face, .scarf, .hair-front, .eyes, .eyes-happy) {
+  transform-origin: 128px 196px;
+  animation: var(--m-head, none);
+}
+/* smile swap: .eyes-happy ("^ ^" arcs, opacity="0" in the artwork) fades in while .eyes fades out */
+.mascot .eyes { animation: var(--m-head, none), var(--m-eyes-swap, none); }
+.mascot .eyes-happy { animation: var(--m-head, none), var(--m-happy-swap, none); }
+.mascot .ear-l { transform-origin: 94px 102px; animation: var(--m-ear-l, none); }
+.mascot .ear-r { transform-origin: 162px 102px; animation: var(--m-ear-r, none); }
+.mascot .eye-l { transform-origin: 103px 151px; animation: var(--m-eye-l, var(--m-eyes, none)), var(--m-look, none); }
+.mascot .eye-r { transform-origin: 153px 151px; animation: var(--m-eye-r, var(--m-eyes, none)), var(--m-look, none); }
+.mascot .mouth { transform-origin: 128px 174px; animation: var(--m-mouth, none); }
+.mascot .ahoge { transform-origin: 128px 74px; animation: var(--m-ahoge, none); }
+.mascot .tail { transform-origin: 166px 195px; animation: var(--m-tail, none); }
+
+/* ---------- shared keyframes ---------- */
+@keyframes m-spin { to { rotate: 360deg; } }
+@keyframes m-blink { 0%, 91%, 100% { scale: 1 1; } 95.5% { scale: 1 .08; } }
+@keyframes m-closed { 0%, 100% { scale: 1 .08; } }
+@keyframes m-eyes-off { 0%, 18%, 76%, 100% { opacity: 1; } 24%, 70% { opacity: 0; } }
+@keyframes m-happy-on { 0%, 18%, 76%, 100% { opacity: 0; } 24%, 70% { opacity: 1; } }
+@keyframes m-heat { 50% { fill: var(--hotter); } }
+@keyframes m-flick { 50% { scale: 1.022; } }
+@keyframes m-float { 50% { translate: 0 -3px; } }
+@keyframes m-breathe { 50% { scale: 1 1.014; } }
+@keyframes m-breathe-head { 50% { translate: 0 -.8px; } }
+@keyframes m-sway { 0%, 100% { rotate: -2deg; } 50% { rotate: 2.5deg; } }
+@keyframes m-ring-pulse { 50% { scale: .965; opacity: .72; } }
+@keyframes m-halo-pulse { 50% { scale: 1.1; opacity: .6; } }
+
+/* @motion m-intro | Xuất hiện | 1.9s | one-shot | Mở ứng dụng, màn hình chào, lần đầu hiện linh vật */
+/* intro — 1.9 s, one-shot. Ring spins in from -160deg while growing, disc and bust pop, halo rises, eyes open. Ends in idle pose. */
+.mascot.m-intro {
+  --m-ring: m-in-ring .9s var(--m-out) both;
+  --m-fl: m-in-fl 1.25s var(--m-out) both; --m-fl-step: .07s;
+  --m-disc: m-in-disc .9s var(--m-out) both; /* same scale curve as the ring: the flames are solid under the disc */
+  --m-bust: m-in-bust .6s var(--m-pop) .6s both;
+  --m-halo: m-in-halo .6s var(--m-pop) 1.1s both;
+  --m-eyes: m-in-eyes .3s var(--m-out) 1.55s both;
+}
+@keyframes m-in-ring { 0% { scale: .55; opacity: 0; } 55% { opacity: 1; } 100% { scale: 1; opacity: 1; } }
+@keyframes m-in-fl { 0% { rotate: -160deg; } 100% { rotate: 0deg; } }
+@keyframes m-in-disc { 0% { scale: .55; } 100% { scale: 1; } }
+@keyframes m-in-bust { 0% { scale: 0; opacity: 0; } 30% { opacity: 1; } 100% { scale: 1; opacity: 1; } }
+@keyframes m-in-halo { 0% { translate: 0 28px; scale: .5; opacity: 0; } 100% { translate: 0 0; scale: 1; opacity: 1; } }
+@keyframes m-in-eyes { 0% { scale: 1 .08; } 70% { scale: 1 1.08; } 100% { scale: 1 1; } }
+
+/* @motion m-idle | Nghỉ | 20s | loop | Trạng thái mặc định khi không có việc gì chạy */
+/* idle — loop (ring 20 s/turn, blink 3.4 s, breath 4 s). Flame layers flicker and shift heat out of phase, halo floats. */
+.mascot.m-idle {
+  --m-fl: m-flick 2.6s ease-in-out infinite; --m-fl-step: -.65s;
+  --m-fc: m-heat 3.2s ease-in-out infinite; --m-fc-step: -.8s;
+  --m-halo: m-float 4s ease-in-out infinite;
+  --m-body: m-breathe 4s ease-in-out infinite;
+  --m-head: m-breathe-head 4s ease-in-out infinite;
+  --m-eyes: m-blink 3.4s linear infinite;
+  --m-tail: m-sway 4s ease-in-out infinite;
+}
+
+/* @motion m-loading | Đang tải | 2.5s | loop | Tải mô hình, mở dự án, chờ máy chủ khởi động */
+/* loading — loop. Ring about 2.5 s/turn (20 s base + 2.86 s extra on the flames), fast heat, ears perked, eyes looking up. */
+.mascot.m-loading {
+  --m-fl: m-spin 2.86s linear infinite;
+  --m-fc: m-heat 1.1s ease-in-out infinite; --m-fc-step: -.27s;
+  --m-halo: m-halo-pulse 1.25s ease-in-out infinite;
+  --m-head: m-eager 1.25s ease-in-out infinite;
+  --m-ear-l: m-perk-l 1.25s ease-in-out infinite;
+  --m-ear-r: m-perk-r 1.25s ease-in-out infinite;
+  --m-eyes: m-blink 3.4s linear infinite;
+  --m-look: m-look-up 2.5s ease-in-out infinite;
+}
+@keyframes m-eager { 0%, 100% { translate: 0 -1px; } 50% { translate: 0 -2.5px; } }
+@keyframes m-perk-l { 0%, 100% { rotate: 3deg; } 50% { rotate: 7deg; } }
+@keyframes m-perk-r { 0%, 100% { rotate: -3deg; } 50% { rotate: -7deg; } }
+@keyframes m-look-up { 0%, 100% { translate: 0 -1.5px; } 50% { translate: 0 -3px; } }
+
+/* @motion m-thinking | Suy nghĩ | 4s | loop | AI đang phân tích, dịch câu, lập kế hoạch */
+/* thinking — loop 4 s. Eyes glance up to the side and hold, head tilts a little, ahoge sways, ring pulses slowly. */
+.mascot.m-thinking {
+  --m-ring: m-ring-pulse 2.4s ease-in-out infinite;
+  --m-fc: m-heat 2.4s ease-in-out infinite; --m-fc-step: -.6s;
+  --m-halo: m-think-halo 4s ease-in-out infinite;
+  --m-head: m-think-head 4s ease-in-out infinite;
+  --m-ahoge: m-think-ahoge 2s ease-in-out infinite;
+  --m-eyes: m-blink 4s linear infinite;
+  --m-look: m-think-look 4s ease-in-out infinite;
+}
+@keyframes m-think-look { 0%, 100% { translate: 0 0; } 18%, 82% { translate: 3.5px -3.5px; } }
+@keyframes m-think-head { 0%, 100% { rotate: 0deg; } 18%, 82% { rotate: 2.5deg; } }
+@keyframes m-think-halo { 0%, 100% { rotate: 0deg; translate: 0 0; } 18%, 82% { rotate: 5deg; translate: 2px -1px; } }
+@keyframes m-think-ahoge { 0%, 100% { rotate: -7deg; } 50% { rotate: 8deg; } }
+
+/* @motion m-working | Đang xử lý | 1.2s | loop | Render video, lồng tiếng, chạy pipeline dài */
+/* working — loop. Ring fast and steady (about 1.1 s/turn), head bobs every 0.6 s, scarf tail flaps. */
+.mascot.m-working {
+  --m-fl: m-spin 1.2s linear infinite;
+  --m-fc: m-heat .8s ease-in-out infinite; --m-fc-step: -.2s;
+  --m-head: m-bob .6s ease-in-out infinite;
+  --m-body: m-breathe .6s ease-in-out infinite;
+  --m-halo: m-bob-halo .6s ease-in-out -.12s infinite;
+  --m-tail: m-sway .6s ease-in-out infinite;
+  --m-ahoge: m-think-ahoge .6s ease-in-out infinite;
+  --m-eyes: m-focus 3s linear infinite;
+}
+@keyframes m-bob { 0%, 100% { translate: 0 -1px; } 50% { translate: 0 2px; } }
+@keyframes m-bob-halo { 0%, 100% { translate: 0 -2px; } 50% { translate: 0 2px; } }
+@keyframes m-focus { 0%, 90%, 100% { scale: 1 .86; } 95% { scale: 1 .08; } }
+
+/* @motion m-listening | Đang nghe | 1.8s | loop | Thu âm, dịch trực tiếp, chờ giọng nói */
+/* listening — loop 1.8 s. Ears twitch one after the other, halo pulses like a level meter, head leans in. */
+.mascot.m-listening {
+  --m-fc: m-heat 1.8s ease-in-out infinite; --m-fc-step: -.45s;
+  --m-halo: m-halo-pulse .9s ease-in-out infinite;
+  --m-head: m-listen-head 3.6s ease-in-out infinite;
+  --m-ear-l: m-twitch-l 1.8s var(--m-out) infinite;
+  --m-ear-r: m-twitch-r 1.8s var(--m-out) -.9s infinite;
+  --m-eyes: m-blink 3.6s linear infinite;
+}
+@keyframes m-twitch-l { 0%, 34%, 100% { rotate: 0deg; } 10% { rotate: -11deg; } 22% { rotate: 4deg; } }
+@keyframes m-twitch-r { 0%, 34%, 100% { rotate: 0deg; } 10% { rotate: 11deg; } 22% { rotate: -4deg; } }
+@keyframes m-listen-head { 0%, 100% { rotate: -2deg; } 50% { rotate: 2deg; } }
+
+/* @motion m-speaking | Đang nói | 0.84s | loop | Phát bản lồng tiếng, đọc thử giọng, trợ lý trả lời */
+/* speaking — loop. Mouth opens and closes in a 0.84 s two-syllable rhythm, head nods lightly, halo floats. */
+.mascot.m-speaking {
+  --m-fc: m-heat 1.68s ease-in-out infinite; --m-fc-step: -.42s;
+  --m-mouth: m-talk .84s ease-in-out infinite;
+  --m-head: m-nod 1.68s ease-in-out infinite;
+  --m-halo: m-float 1.68s ease-in-out infinite;
+  --m-eyes: m-blink 3.36s linear infinite;
+}
+@keyframes m-talk {
+  0%, 100% { scale: 1 1; fill: #b8405a00; }
+  18% { scale: .8 2.3; fill: #b8405a; }
+  40% { scale: .95 1.1; fill: #b8405a00; }
+  62% { scale: .75 1.9; fill: #b8405a; }
+  82% { scale: .9 1.3; fill: #b8405a00; }
+}
+@keyframes m-nod { 0%, 100% { translate: 0 0; rotate: 0deg; } 25% { translate: 0 1.4px; rotate: .8deg; } 75% { translate: 0 1px; rotate: -.8deg; } }
+
+/* @motion m-success | Thành công | 1.4s | one-shot | Dịch xong, xuất file xong, đăng bài thành công */
+/* success — 1.4 s, one-shot. Crouch, jump, happy "^ ^" eyes (eyes-happy layer) from 24% to 70%, ring flashes gold/cream from the outside in. Ends in idle pose. */
+.mascot.m-success {
+  --m-fl: m-flare 1.4s var(--m-out) both; --m-fl-step: .05s;
+  --m-fc: m-flash 1.4s ease-out both; --m-fc-step: .06s;
+  --m-bust: m-jump 1.4s var(--m-out) both;
+  --m-disc: m-jump-disc 1.4s var(--m-out) both;
+  --m-body: m-jump-body 1.4s var(--m-out) both;
+  --m-halo: m-jump-halo 1.4s var(--m-out) both;
+  --m-eyes-swap: m-eyes-off 1.4s linear both;
+  --m-happy-swap: m-happy-on 1.4s linear both;
+  --m-ear-l: m-flick-l 1.4s var(--m-out) both;
+  --m-ear-r: m-flick-r 1.4s var(--m-out) both;
+  --m-tail: m-jump-tail 1.4s var(--m-out) both;
+}
+@keyframes m-jump { 0%, 100% { translate: 0 0; } 16% { translate: 0 3px; } 42% { translate: 0 -7px; } 68% { translate: 0 1.5px; } 84% { translate: 0 -1px; } }
+@keyframes m-jump-disc { 0%, 100% { translate: 0 0; } 16% { translate: 0 1px; } 42% { translate: 0 -2px; } 68% { translate: 0 .5px; } }
+@keyframes m-jump-body { 0%, 100% { scale: 1 1; } 16% { scale: 1.03 .96; } 42% { scale: .98 1.05; } 68% { scale: 1.02 .98; } }
+@keyframes m-jump-halo { 0%, 100% { translate: 0 0; scale: 1; } 16% { translate: 0 4px; scale: 1.08 .9; } 48% { translate: 0 -9px; scale: 1.12; } 74% { translate: 0 1px; } }
+@keyframes m-flick-l { 0%, 100% { rotate: 0deg; } 30% { rotate: -12deg; } 46% { rotate: 6deg; } 62% { rotate: -5deg; } }
+@keyframes m-flick-r { 0%, 100% { rotate: 0deg; } 30% { rotate: 12deg; } 46% { rotate: -6deg; } 62% { rotate: 5deg; } }
+@keyframes m-jump-tail { 0%, 100% { rotate: 0deg; } 42% { rotate: -10deg; } 68% { rotate: 6deg; } }
+@keyframes m-flare { 0%, 100% { scale: 1; } 32% { scale: 1.045; } }
+@keyframes m-flash { 28% { fill: var(--flash); } }
+
+/* @motion m-error | Lỗi | 2.6s | loop | Tác vụ thất bại, mất kết nối, thiếu file — giữ đến khi người dùng xử lý */
+/* error — loop 2.6 s (a state, stays until cleared). Ring stops and cools to blue-grey, head shakes once per cycle, ears down, halo dims. */
+.mascot.m-error {
+  --m-spin-state: paused;
+  --m-fl: m-flick 2.6s ease-in-out infinite; --m-fl-step: -.65s;
+  --m-fc: m-cold 2.6s ease-in-out infinite; --m-fc-step: -.65s;
+  --m-ring: m-dim 2.6s ease-in-out infinite;
+  --m-halo: m-err-halo 2.6s ease-in-out infinite;
+  --m-head: m-shake 2.6s ease-in-out infinite;
+  --m-ear-l: m-down-l 2.6s ease-in-out infinite;
+  --m-ear-r: m-down-r 2.6s ease-in-out infinite;
+  --m-eyes: m-sad 2.6s linear infinite;
+  --m-mouth: m-frown 2.6s linear infinite;
+}
+@keyframes m-cold { 0%, 100% { fill: var(--cold); } 50% { fill: var(--cold2); } }
+@keyframes m-dim { 0%, 100% { opacity: .8; } 50% { opacity: .7; } }
+@keyframes m-err-halo { 0%, 100% { opacity: .4; translate: 0 4px; rotate: -6deg; } 50% { opacity: .5; translate: 0 5px; rotate: -6deg; } }
+@keyframes m-shake { 0%, 38%, 100% { translate: 0 1.5px; } 7% { translate: -3.5px 1.5px; } 15% { translate: 3.5px 1.5px; } 23% { translate: -2px 1.5px; } 31% { translate: 1.5px 1.5px; } }
+@keyframes m-down-l { 0%, 100% { rotate: -7deg; scale: 1 .78; } 50% { rotate: -8deg; scale: 1 .74; } }
+@keyframes m-down-r { 0%, 100% { rotate: 7deg; scale: 1 .78; } 50% { rotate: 8deg; scale: 1 .74; } }
+@keyframes m-sad { 0%, 88%, 100% { scale: 1 .72; } 94% { scale: 1 .08; } }
+@keyframes m-frown { 0%, 100% { scale: .8 -1; } }
+
+/* @motion m-warning | Cảnh báo | 1.6s | loop | Sắp hết dung lượng, thiếu khóa API, cần người dùng xác nhận */
+/* warning — loop 1.6 s. Ring pulses orange twice per cycle, ears perk up, halo tilts side to side, eyes wide. */
+.mascot.m-warning {
+  --m-fl: m-warn-fl .8s var(--m-out) infinite; --m-fl-step: .04s;
+  --m-fc: m-warn-fc .8s ease-in-out infinite;
+  --m-halo: m-warn-halo 1.6s ease-in-out infinite;
+  --m-head: m-warn-head .8s var(--m-out) infinite;
+  --m-ear-l: m-alert-l .8s var(--m-pop) infinite;
+  --m-ear-r: m-alert-r .8s var(--m-pop) infinite;
+  --m-eyes: m-wide 3.2s linear infinite;
+}
+@keyframes m-warn-fl { 0%, 100% { scale: 1; } 20% { scale: 1.035; } }
+@keyframes m-warn-fc { 0%, 100% { fill: var(--warn); } 60% { fill: var(--hotter); } }
+@keyframes m-warn-halo { 0%, 100% { rotate: -10deg; } 50% { rotate: 10deg; } }
+@keyframes m-warn-head { 0%, 100% { translate: 0 0; } 20% { translate: 0 -1.5px; } }
+@keyframes m-alert-l { 0%, 100% { rotate: 5deg; scale: 1 1.04; } 20% { rotate: 9deg; scale: 1 1.1; } }
+@keyframes m-alert-r { 0%, 100% { rotate: -5deg; scale: 1 1.04; } 20% { rotate: -9deg; scale: 1 1.1; } }
+@keyframes m-wide { 0%, 92%, 100% { scale: 1.07 1.1; } 96% { scale: 1.07 .1; } }
+
+/* @motion m-sleep | Ngủ / tạm dừng | 5s | loop | Tạm dừng hàng đợi, ứng dụng thu nhỏ xuống khay, chờ lâu */
+/* sleep — loop 5 s. Ring spin frozen with a slow sway, eyes closed, deep slow breathing, head droops, halo dim. */
+.mascot.m-sleep {
+  --m-spin-state: paused;
+  --m-fl: m-sleep-fl 10s ease-in-out infinite; --m-fl-step: -1.2s;
+  --m-ring: m-sleep-ring 5s ease-in-out infinite;
+  --m-halo: m-sleep-halo 5s ease-in-out infinite;
+  --m-head: m-sleep-head 5s ease-in-out infinite;
+  --m-body: m-sleep-body 5s ease-in-out infinite;
+  --m-ear-l: m-sleep-ear-l 5s ease-in-out infinite;
+  --m-ear-r: m-sleep-ear-r 5s ease-in-out infinite;
+  --m-eyes: m-closed 5s linear infinite;
+  --m-ahoge: m-sleep-ahoge 5s ease-in-out infinite;
+}
+@keyframes m-sleep-fl { 0%, 100% { rotate: -4deg; } 50% { rotate: 4deg; } }
+@keyframes m-sleep-ring { 0%, 100% { opacity: .5; } 50% { opacity: .62; } }
+@keyframes m-sleep-halo { 0%, 100% { opacity: .3; translate: 0 5px; } 50% { opacity: .4; translate: 0 3px; } }
+@keyframes m-sleep-head { 0%, 100% { translate: 0 3px; rotate: 3deg; } 50% { translate: 0 1.2px; rotate: 3.6deg; } }
+@keyframes m-sleep-body { 0%, 100% { scale: 1 1; } 50% { scale: 1.01 1.03; } }
+@keyframes m-sleep-ear-l { 0%, 100% { rotate: -5deg; scale: 1 .86; } 50% { rotate: -4deg; scale: 1 .9; } }
+@keyframes m-sleep-ear-r { 0%, 100% { rotate: 5deg; scale: 1 .86; } 50% { rotate: 4deg; scale: 1 .9; } }
+@keyframes m-sleep-ahoge { 0%, 100% { rotate: 10deg; } 50% { rotate: 14deg; } }
+
+/* @motion m-wake | Thức dậy | 1.3s | one-shot | Tiếp tục sau tạm dừng, cửa sổ được mở lại từ khay */
+/* wake — 1.3 s, one-shot, starts from the sleep pose. Eyes flutter open, head lifts with a small overshoot, ears pop up, halo and ring light up. Ends in idle pose. */
+.mascot.m-wake {
+  --m-ring: m-wake-ring 1.3s var(--m-out) both;
+  --m-fl: m-flare 1.3s var(--m-out) both; --m-fl-step: .05s;
+  --m-halo: m-wake-halo 1.3s var(--m-pop) both;
+  --m-head: m-wake-head 1.3s var(--m-pop) both;
+  --m-ear-l: m-wake-ear-l 1.3s var(--m-pop) both;
+  --m-ear-r: m-wake-ear-r 1.3s var(--m-pop) both;
+  --m-eyes: m-wake-eyes 1.3s ease-in-out both;
+  --m-ahoge: m-wake-ahoge 1.3s var(--m-pop) both;
+}
+@keyframes m-wake-ring { 0% { opacity: .5; } 60%, 100% { opacity: 1; } }
+@keyframes m-wake-halo { 0% { opacity: .3; translate: 0 5px; } 70% { opacity: 1; translate: 0 -3px; } 100% { opacity: 1; translate: 0 0; } }
+@keyframes m-wake-head { 0% { translate: 0 3px; rotate: 3deg; } 60% { translate: 0 -2px; rotate: -1deg; } 100% { translate: 0 0; rotate: 0deg; } }
+@keyframes m-wake-ear-l { 0% { rotate: -5deg; scale: 1 .86; } 55% { rotate: 6deg; scale: 1 1.08; } 100% { rotate: 0deg; scale: 1 1; } }
+@keyframes m-wake-ear-r { 0% { rotate: 5deg; scale: 1 .86; } 55% { rotate: -6deg; scale: 1 1.08; } 100% { rotate: 0deg; scale: 1 1; } }
+@keyframes m-wake-eyes { 0%, 12% { scale: 1 .08; } 28% { scale: 1 .5; } 40% { scale: 1 .1; } 66% { scale: 1.05 1.12; } 100% { scale: 1 1; } }
+@keyframes m-wake-ahoge { 0% { rotate: 10deg; } 55% { rotate: -10deg; } 100% { rotate: 0deg; } }
+
+/* @motion m-wave | Chào | 1.6s | one-shot | Chào người dùng khi mở trang chủ, khi rê chuột vào linh vật */
+/* wave / hello — 1.6 s, one-shot. Head tilts to the side and holds, right ear flicks twice, eyes smile ("^ ^") while the tilt is held, scarf tail swings. Ends in idle pose. */
+.mascot.m-wave {
+  --m-head: m-wave-head 1.6s var(--m-out) both;
+  --m-halo: m-wave-halo 1.6s var(--m-out) both;
+  --m-ear-r: m-wave-ear 1.6s ease-in-out both;
+  --m-eyes-swap: m-eyes-off 1.6s linear both;
+  --m-happy-swap: m-happy-on 1.6s linear both;
+  --m-tail: m-wave-tail 1.6s ease-in-out both;
+  --m-ahoge: m-wave-ahoge 1.6s ease-in-out both;
+}
+@keyframes m-wave-head { 0%, 100% { rotate: 0deg; } 22%, 72% { rotate: -6deg; } }
+@keyframes m-wave-halo { 0%, 100% { rotate: 0deg; translate: 0 0; } 22%, 72% { rotate: -8deg; translate: -5px 1px; } }
+@keyframes m-wave-ear { 0%, 22%, 72%, 100% { rotate: 0deg; } 32% { rotate: 14deg; } 42% { rotate: -4deg; } 52% { rotate: 14deg; } 62% { rotate: -4deg; } }
+@keyframes m-wave-tail { 0%, 100% { rotate: 0deg; } 30% { rotate: 12deg; } 50% { rotate: -8deg; } 70% { rotate: 8deg; } }
+@keyframes m-wave-ahoge { 0%, 100% { rotate: 0deg; } 30% { rotate: 12deg; } 60% { rotate: -8deg; } }
+
+/* @motion m-wink | Nháy mắt | 0.9s | one-shot | Xác nhận nhỏ: đã lưu, đã sao chép, đã bật một tuỳ chọn */
+/* wink — 0.9 s, one-shot. Left eye closes, other eye widens, quick small head tilt, mouth widens, ahoge bounces. Ends in idle pose. */
+.mascot.m-wink {
+  --m-eye-l: m-wink-shut .9s ease-in-out both;
+  --m-eye-r: m-wink-open .9s ease-in-out both;
+  --m-head: m-wink-head .9s var(--m-pop) both;
+  --m-mouth: m-wink-mouth .9s var(--m-out) both;
+  --m-ahoge: m-wink-ahoge .9s var(--m-out) both;
+}
+@keyframes m-wink-shut { 0%, 78%, 100% { scale: 1 1; } 22%, 60% { scale: 1.06 .1; } }
+@keyframes m-wink-open { 0%, 78%, 100% { scale: 1 1; } 22%, 60% { scale: 1.04 1.06; } }
+@keyframes m-wink-head { 0%, 100% { rotate: 0deg; } 25%, 60% { rotate: 3.5deg; } }
+@keyframes m-wink-mouth { 0%, 100% { scale: 1 1; } 25%, 60% { scale: 1.25 1.3; } }
+@keyframes m-wink-ahoge { 0%, 100% { rotate: 0deg; } 25% { rotate: -12deg; } 50% { rotate: 7deg; } 75% { rotate: -3deg; } }
+
+/* @motion m-surprised | Ngạc nhiên | 1.1s | one-shot | Có thông báo mới, phát hiện bản cập nhật, kéo thả file vào cửa sổ */
+/* surprised — 1.1 s, one-shot. Bust pops bigger, ears shoot up, eyes go wide, mouth makes a small "o", halo jumps. Ends in idle pose. */
+.mascot.m-surprised {
+  --m-bust: m-sup-bust 1.1s var(--m-pop) both;
+  --m-fl: m-flare 1.1s var(--m-out) both; --m-fl-step: .03s;
+  --m-halo: m-sup-halo 1.1s var(--m-pop) both;
+  --m-ear-l: m-sup-ear-l 1.1s var(--m-pop) both;
+  --m-ear-r: m-sup-ear-r 1.1s var(--m-pop) both;
+  --m-eyes: m-sup-eyes 1.1s var(--m-pop) both;
+  --m-mouth: m-sup-mouth 1.1s var(--m-out) both;
+  --m-ahoge: m-sup-ahoge 1.1s var(--m-pop) both;
+}
+@keyframes m-sup-bust { 0%, 100% { scale: 1; } 18%, 62% { scale: 1.06; } }
+@keyframes m-sup-halo { 0%, 100% { translate: 0 0; rotate: 0deg; } 18% { translate: 0 -9px; rotate: 6deg; } 62% { translate: 0 -5px; rotate: -3deg; } }
+@keyframes m-sup-ear-l { 0%, 100% { rotate: 0deg; scale: 1 1; } 18%, 62% { rotate: 8deg; scale: 1 1.14; } }
+@keyframes m-sup-ear-r { 0%, 100% { rotate: 0deg; scale: 1 1; } 18%, 62% { rotate: -8deg; scale: 1 1.14; } }
+@keyframes m-sup-eyes { 0%, 100% { scale: 1 1; } 18%, 62% { scale: 1.14 1.18; } }
+@keyframes m-sup-mouth { 0%, 100% { scale: 1 1; } 18%, 62% { scale: .5 1.9; } }
+@keyframes m-sup-ahoge { 0%, 100% { rotate: 0deg; scale: 1 1; } 18%, 62% { rotate: -6deg; scale: 1 1.2; } }
+
+/* @motion m-download | Đang nhận | 1.6s | loop | Tải video/mô hình về, nhập file, nhận dữ liệu từ máy chủ */
+/* download / receiving — loop 1.6 s. Halo fades in above, drops onto the head, bounces and fades; head dips at the hit; flame layers pulse inward. */
+.mascot.m-download {
+  --m-fl: m-pull 1.6s ease-in-out infinite; --m-fl-step: .09s;
+  --m-fc: m-heat 1.6s ease-in-out infinite; --m-fc-step: -.4s;
+  --m-halo: m-drop 1.6s linear infinite;
+  --m-head: m-drop-head 1.6s ease-out infinite;
+  --m-eyes: m-drop-eyes 1.6s linear infinite;
+  --m-look: m-drop-look 1.6s ease-in-out infinite;
+}
+@keyframes m-drop {
+  0% { translate: 0 -10px; opacity: 0; scale: 1; animation-timing-function: cubic-bezier(.5, 0, 1, .6); }
+  14% { opacity: 1; }
+  50% { translate: 0 24px; scale: 1.08 .82; animation-timing-function: ease-out; }
+  62% { translate: 0 15px; scale: 1; animation-timing-function: ease-in; }
+  74% { translate: 0 24px; scale: 1.04 .9; opacity: 1; }
+  100% { translate: 0 22px; scale: 1; opacity: 0; }
+}
+@keyframes m-drop-head { 0%, 46%, 100% { translate: 0 0; } 54% { translate: 0 2.5px; } 76% { translate: 0 1px; } }
+@keyframes m-drop-eyes { 0%, 46%, 66%, 100% { scale: 1 1; } 54% { scale: 1 .15; } }
+@keyframes m-drop-look { 0%, 60%, 100% { translate: 0 0; } 20%, 40% { translate: 0 -3px; } }
+@keyframes m-pull { 0%, 100% { scale: 1; } 50% { scale: .965; } }
+
+/* @motion m-upload | Đang gửi | 1.6s | loop | Đăng bài lên mạng xã hội, xuất file, gửi dữ liệu đi */
+/* upload / sending — loop 1.6 s. Halo rises from the head and fades out at the top; flame layers burst outward one after another from the inside; eyes follow upward. */
+.mascot.m-upload {
+  --m-fl: m-burst 1.6s var(--m-out) infinite; --m-fl-step: -.1s;
+  --m-fc: m-heat 1.6s ease-in-out infinite; --m-fc-step: -.4s;
+  --m-halo: m-rise 1.6s var(--m-out) infinite;
+  --m-head: m-rise-head 1.6s ease-in-out infinite;
+  --m-look: m-rise-look 1.6s ease-in-out infinite;
+  --m-eyes: m-blink 3.2s linear infinite;
+  --m-ahoge: m-rise-ahoge 1.6s ease-in-out infinite;
+}
+@keyframes m-rise { 0% { translate: 0 22px; scale: .8; opacity: 0; } 18% { opacity: 1; } 70% { opacity: .9; } 100% { translate: 0 -14px; scale: 1.12; opacity: 0; } }
+@keyframes m-rise-head { 0%, 100% { translate: 0 1px; } 40% { translate: 0 -2px; } }
+@keyframes m-rise-look { 0%, 100% { translate: 0 0; } 40%, 70% { translate: 0 -3px; } }
+@keyframes m-rise-ahoge { 0%, 100% { scale: 1 1; } 40% { scale: 1 1.18; } }
+@keyframes m-burst { 0%, 100% { scale: 1; opacity: 1; } 30% { scale: 1.045; opacity: 1; } 60% { scale: 1.02; opacity: .78; } }
+
+/* @motion m-outro | Rời đi | 1.1s | one-shot | Đóng ứng dụng, ẩn linh vật, chuyển sang màn hình khác */
+/* leaving / outro — 1.1 s, one-shot, reverse of intro: eyes close, halo sinks, bust shrinks, ring folds 160deg and fades. Ends HIDDEN (follow with m-intro, not m-idle). */
+.mascot.m-outro {
+  --m-eyes: m-out-eyes .2s ease-in both;
+  --m-halo: m-out-halo .35s var(--m-in) .1s both;
+  --m-bust: m-out-bust .4s var(--m-in) .3s both;
+  --m-disc: m-out-disc .6s var(--m-in) .5s both;
+  --m-fl: m-out-fl .8s var(--m-in) both; --m-fl-d: .3s; --m-fl-step: .05s;
+  --m-ring: m-out-ring .6s var(--m-in) .5s both;
+}
+@keyframes m-out-eyes { 0% { scale: 1 1; } 100% { scale: 1 .08; } }
+@keyframes m-out-halo { 0% { translate: 0 0; scale: 1; opacity: 1; } 100% { translate: 0 28px; scale: .5; opacity: 0; } }
+@keyframes m-out-bust { 0% { scale: 1; opacity: 1; } 80% { opacity: 1; } 100% { scale: 0; opacity: 0; } }
+@keyframes m-out-disc { 0% { scale: 1; opacity: 1; } 80% { opacity: 1; } 100% { scale: .55; opacity: 0; } }
+@keyframes m-out-fl { 0% { rotate: 0deg; } 100% { rotate: 160deg; } }
+@keyframes m-out-ring { 0% { scale: 1; opacity: 1; } 80% { opacity: 0; } 100% { scale: .55; opacity: 0; } }
+
+/* Reduced motion: nothing animates, the mascot shows its normal pose. */
+@media (prefers-reduced-motion: reduce) {
+  .mascot, .mascot * { animation: none !important; }
+}

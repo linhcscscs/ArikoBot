@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- 2.1 F3 compose: lower third (a name band over the video it is laid on). Everything is inline (no network, no external
+     font), and every look of the page is a pure function of the seek time. Placeholders: {{name}}, {{role}}. -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f172a; font-family: 'Segoe UI', Arial, sans-serif; }
+  #bg { position: absolute; inset: 0; background: radial-gradient(120% 90% at 70% 20%, #1e3a8a55, #0f172a 70%); }
+  #third { position: absolute; left: 6vmin; bottom: 10vmin; display: flex; align-items: stretch; will-change: transform; }
+  #accent { width: 1.4vmin; background: #f59e0b; border-radius: .7vmin; }
+  #box { background: #111827ee; padding: 2.6vmin 4vmin; border-radius: 1.6vmin; margin-left: 1.6vmin; }
+  #name { color: #f9fafb; font-size: 4.6vmin; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
+  #role { color: #93c5fd; font-size: 3vmin; margin: .8vmin 0 0; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+  <div id="bg"></div>
+  <div id="third">
+    <div id="accent"></div>
+    <div id="box"><p id="name">{{name}}</p><p id="role">{{role}}</p></div>
+  </div>
+<script>
+  // the render's clock: window.__seek(seconds) puts the page at one instant, and nothing else moves it
+  window.__duration = 4;
+  const third = document.getElementById('third');
+  const ease = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+  window.__seek = (sec) => {
+    const t = Math.min(Math.max(sec, 0), window.__duration);
+    const inP = ease(Math.min(1, t / 0.6));                                            // slides in from the left
+    const outP = ease(Math.min(1, Math.max(0, (t - (window.__duration - 0.6)) / 0.6))); // slides out at the end
+    third.style.transform = `translateX(${((1 - inP) * -60 + outP * -60).toFixed(3)}vmin)`;
+  };
+  window.__ready = true;
+  window.__seek(0);
+</script>
+</body>
+</html>

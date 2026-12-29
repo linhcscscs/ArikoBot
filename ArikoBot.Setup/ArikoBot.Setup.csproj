@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ApplicationIcon>..\assets\icon.ico</ApplicationIcon>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>VideoTranslator-Setup</AssemblyName>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- the mascot, pre-rendered from assets/icon.svg by tools/render-mascot-png.mjs: embedded, so the single-file exe needs no loose files -->
+    <EmbeddedResource Include="..\assets\mascot-idle.png" LogicalName="mascot.idle.png" />
+    <EmbeddedResource Include="..\assets\mascot-happy.png" LogicalName="mascot.happy.png" />
+    <EmbeddedResource Include="..\assets\mascot-error.png" LogicalName="mascot.error.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.*" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,9 @@
+/* On top of styles.css: the block list starts under a tool bar of two rows, a block's "connect to…" keeps its distance,
+   and the run history has a ground of its own (it lies over the canvas). */
+#pane-workflow .wf-palette{top:136px}
+#pane-workflow .wf-link{margin-top:8px}
+#pane-workflow .wf-runs{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+#pane-workflow .wf-runs h3{margin:0 0 6px}
+#pane-workflow #wf-template{width:auto;field-sizing:content} /* as wide as "✨ Template", not as its longest template */
+#pane-workflow .gd-link{padding:0 6px}
+@media(max-width:1110px){#pane-workflow .wf-dock{bottom:76px}} /* above the zoom buttons where both do not fit side by side */

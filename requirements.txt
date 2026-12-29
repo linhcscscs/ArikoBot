@@ -1,0 +1,21 @@
+faster-whisper
+# CUDA libraries faster-whisper needs on an NVIDIA GPU (cublas64_12.dll, cuDNN 9); unused on other machines
+nvidia-cublas-cu12; sys_platform == "win32"
+nvidia-cudnn-cu12==9.*; sys_platform == "win32"
+av<17  # av 17+ dropped the metadata_errors kwarg faster-whisper 1.2 passes
+ctranslate2  # offline translation: Argos language packs read directly (translate_direct.py); faster-whisper needs it too
+sentencepiece  # the Argos packs' tokenizer
+comtypes; sys_platform == "win32"  # SAPI voices in tts.py (pyttsx3 used to bring it)
+opencv-python-headless  # one cv2 build: easyocr asks for headless, nothing here opens a window
+rapidocr  # text in pictures for most source languages (ocr.py): onnxruntime, models in the wheel or pinned packs; brings omegaconf, colorlog
+pyclipper  # rapidocr imports them: its text detector and reading order
+shapely
+python-bidi
+pillow
+numpy
+imageio-ffmpeg
+piper-tts
+noisereduce
+yt-dlp
+yt-dlp-ejs  # YouTube needs it plus a JS runtime (node or deno)
+truststore

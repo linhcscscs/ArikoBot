@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- 2.1 F3 compose: opening title. Everything is inline (no network, no external font), and every look of the page is a pure
+     function of the seek time, so the render is frame-for-frame repeatable. Placeholders: {{title}}, {{subtitle}}. -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #glow { position: absolute; inset: -20%; background: radial-gradient(closest-side, #22d3ee55, #22d3ee00); will-change: transform; }
+  #card { position: relative; text-align: center; padding: 6vmin; will-change: transform, opacity; }
+  #title { color: #fff; font-size: 9vmin; font-weight: 800; margin: 0; text-shadow: 0 .6vmin 2vmin #0009; overflow-wrap: anywhere; }
+  #sub { color: #93c5fd; font-size: 4vmin; margin: 3vmin 0 0; overflow-wrap: anywhere; }
+  #bar { height: 1.2vmin; width: 34vmin; margin: 5vmin auto 0; border-radius: 1vmin; background: #f59e0b; transform-origin: left center; will-change: transform; }
+</style>
+</head>
+<body>
+  <div id="glow"></div>
+  <div id="card">
+    <h1 id="title">{{title}}</h1>
+    <p id="sub">{{subtitle}}</p>
+    <div id="bar"></div>
+  </div>
+<script>
+  // the render's clock: window.__seek(seconds) puts the page at one instant, and nothing else moves it
+  window.__duration = 5;
+  const card = document.getElementById('card'), glow = document.getElementById('glow'), bar = document.getElementById('bar');
+  const ease = p => 1 - Math.pow(1 - p, 3);
+  window.__seek = (sec) => {
+    const t = Math.min(Math.max(sec, 0), window.__duration);
+    const inP = ease(Math.min(1, t / 0.9));                                          // the card rises and fades in
+    const outP = ease(Math.min(1, Math.max(0, (t - (window.__duration - 0.7)) / 0.7))); // and leaves at the end
+    card.style.opacity = String(inP * (1 - outP));
+    card.style.transform = `translateY(${((1 - inP) * 6 + outP * -6).toFixed(3)}vmin) scale(${(0.9 + 0.1 * inP).toFixed(4)})`;
+    glow.style.transform = `translate(${(Math.sin(t * 0.9) * 6).toFixed(3)}vmin, ${(Math.cos(t * 0.7) * 6).toFixed(3)}vmin)`;
+    bar.style.transform = `scaleX(${Math.min(1, Math.max(0, (t - 0.5) / (window.__duration - 1.2))).toFixed(4)})`;
+  };
+  window.__ready = true;
+  window.__seek(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/build/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="NuGet.Config" />
+    <File Path="pyproject.toml" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="ArikoBot.Web/ArikoBot.Web.csproj" />
+    <Project Path="ArikoBot.Setup/ArikoBot.Setup.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,12 @@
+/* Compose page: monospace editors, preview frame, and timestamp scrubber row. */
+#pane-compose .cp-code { font-family: ui-monospace, Consolas, "Cascadia Mono", monospace; font-size: 13px; line-height: 1.45; }
+#pane-compose .cp-preview-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+#pane-compose .cp-preview-bar .f { margin: 0; }
+#pane-compose .cp-preview-bar input[type=range] { flex: 1 1 180px; min-width: 140px; }
+#pane-compose .cp-preview-bar input[type=number] { width: 84px; flex: none; }
+#pane-compose .cp-frame { margin-top: 12px; padding: 12px; background: var(--bg); border: 1px dashed var(--line); border-radius: var(--rc); text-align: center; }
+#pane-compose .cp-frame.has-img { border-style: solid; }
+#pane-compose .cp-frame img { display: block; max-width: 100%; max-height: 420px; width: auto; height: auto; margin: 0 auto; border-radius: 6px; background: #000; }
+#pane-compose .cp-row-on { background: var(--sel); }
+#pane-compose .lt a.pick { display: inline-block; color: var(--accent); text-decoration: none; }
+[data-theme=cyber] #pane-compose .cp-frame, [data-theme=cyber] #pane-compose .cp-frame img { border-radius: 0; }
