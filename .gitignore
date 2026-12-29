@@ -1,0 +1,14 @@
+# installer files are published as GitHub Release assets, not committed
+*.exe
+payload.zip.*
+gpu.zip.*
+desktop.zip.*
+app.zip.*
+ui.zip.*
+runtime.zip.*
+release.json
+
+# the small web installer is committed
+!VideoTranslator-WebSetup.exe
+native.zip.*
+voice.zip.*
