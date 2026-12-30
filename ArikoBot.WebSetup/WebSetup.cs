@@ -1,13 +1,11 @@
-// ArikoBot web installer (window): downloads the latest GitHub Release, checks every file, then runs its ArikoBot-Setup.exe.
+// ArikoBot web installer (window): downloads the latest public GitHub Release, checks every file (SHA-256), then runs ArikoBot-Setup.exe.
 // Built with the compiler that ships with Windows (tools/make-web-setup.ps1), so it is tiny and needs nothing installed: keep to C# 5.
-//   Optional packages: desktop.zip.* (own window; /NODESKTOP skips) and gpu.zip.* (NVIDIA; only when ticked or /GPU).
-//   ArikoBot-WebSetup.exe [/S] [/GPU|/NOGPU] [/NODESKTOP] [/D=C:\target] [/EXPORT=D:\out] [/IMPORT=D:\in]    (passed on to the installer)
-// Private repository: GITHUB_TOKEN, else the token saved on this machine, else asked for and then saved (encrypted for this
-// Windows user; the app reads the same file for its updates). No token is ever part of the program.
-// A token is only sent to api.github.com.
+//   ArikoBot-WebSetup.exe [/S] [/GPU|/NOGPU] [/NODESKTOP] [/D=C:\target] [/EXPORT=D:\out] [/IMPORT=D:\in]
+//   ArikoBot-Rust-Setup.exe (/define:RUST_EDITION): installs rust + native + capture, skips desktop.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -15,7 +13,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
-using System.Drawing;
 using System.Windows.Forms;
 
 static class WebSetup
@@ -27,21 +24,16 @@ static class WebSetup
     const bool IsRustEdition = false;
 #endif
     static string api = "https://api.github.com";
-    static string token;
 
     static Action<long, long> report = delegate { };
-    static Func<string> askToken = () => null; // silent: never asks
 
     [STAThread]
     static int Main(string[] args)
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-        // for the tests only, and only towards this machine: a token can never be redirected elsewhere
+        // for the tests only, and only towards this machine
         var test = Environment.GetEnvironmentVariable("VT_SETUP_API");
         if (test != null && test.StartsWith("http://127.0.0.1:")) api = test;
-        token = Environment.GetEnvironmentVariable("GITHUB_TOKEN");
-        if (string.IsNullOrWhiteSpace(token)) token = Environment.GetEnvironmentVariable("GH_TOKEN");
-        if (string.IsNullOrWhiteSpace(token)) token = SavedToken();
 
         if (!Has(args, "/S"))
         {
@@ -134,14 +126,12 @@ static class WebSetup
         return eq > 0 && a.Contains(" ") ? a.Substring(0, eq + 1) + "\"" + a.Substring(eq + 1).Trim('"').TrimEnd('\\') + "\"" : a;
     }
 
-    static HttpWebRequest Request(string url, string accept, bool first)
+    static HttpWebRequest Request(string url, string accept)
     {
         var r = (HttpWebRequest)WebRequest.Create(url);
         r.UserAgent = "ArikoBot-WebSetup";
         r.Accept = accept;
         r.AllowAutoRedirect = false;
-        // the token goes with the API request only, never along a redirect to the storage host a download comes from
-        if (first && !string.IsNullOrWhiteSpace(token) && url.StartsWith(api + "/")) r.Headers["Authorization"] = "Bearer " + token.Trim();
         return r;
     }
 
@@ -149,7 +139,7 @@ static class WebSetup
     {
         for (int hop = 0; hop < 5; hop++)
         {
-            var response = (HttpWebResponse)Request(url, accept, hop == 0).GetResponse();
+            var response = (HttpWebResponse)Request(url, accept).GetResponse();
             var status = (int)response.StatusCode;
             if (status < 300 || status >= 400) return response;
             url = new Uri(new Uri(url), response.Headers["Location"]).AbsoluteUri;
@@ -158,46 +148,20 @@ static class WebSetup
         throw new Exception("Chuyển hướng quá nhiều lần.");
     }
 
-    static string KeyFile
-    {
-        get { return Environment.GetEnvironmentVariable("VT_KEY_FILE") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoTranslator", "github.key"); }
-    }
-
-    static string SavedToken()
-    {
-        try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(File.ReadAllText(KeyFile)), null, DataProtectionScope.CurrentUser)); }
-        catch (Exception e) { if (e is IOException || e is FormatException || e is CryptographicException) return null; throw; }
-    }
-
-    static void SaveToken(string value)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(KeyFile));
-        File.WriteAllText(KeyFile, Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(value), null, DataProtectionScope.CurrentUser)));
-    }
-
     static Dictionary<string, object> Latest()
     {
-        for (int attempt = 0; ; attempt++)
+        try
         {
-            try
-            {
-                using (var r = Get(api + "/repos/" + Repo + "/releases/latest", "application/vnd.github+json"))
-                using (var s = new StreamReader(r.GetResponseStream(), Encoding.UTF8))
-                {
-                    var release = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(s.ReadToEnd());
-                    if (attempt > 0) SaveToken(token); // typed just now and GitHub accepted it
-                    return release;
-                }
-            }
-            catch (WebException e)
-            {
-                var res = e.Response as HttpWebResponse;
-                var denied = res != null && (res.StatusCode == HttpStatusCode.Unauthorized || res.StatusCode == HttpStatusCode.Forbidden || res.StatusCode == HttpStatusCode.NotFound); // 403: a token without Contents access
-                if (!denied) throw new Exception("Không kết nối được GitHub: " + e.Message);
-                var typed = attempt >= 2 ? null : askToken();
-                if (string.IsNullOrWhiteSpace(typed)) throw new Exception("GitHub từ chối: repo riêng tư, cần token có quyền đọc " + Repo + " (biến GITHUB_TOKEN).");
-                token = typed.Trim();
-            }
+            using (var r = Get(api + "/repos/" + Repo + "/releases/latest", "application/vnd.github+json"))
+            using (var s = new StreamReader(r.GetResponseStream(), Encoding.UTF8))
+                return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(s.ReadToEnd());
+        }
+        catch (WebException e)
+        {
+            var res = e.Response as HttpWebResponse;
+            if (res != null && ((int)res.StatusCode == 403 || (int)res.StatusCode == 429))
+                throw new Exception("GitHub tạm giới hạn tốc độ tải từ địa chỉ IP này. Hãy thử lại sau vài phút hoặc tải trực tiếp từ trang Releases.");
+            throw new Exception("Không kết nối được GitHub: " + e.Message);
         }
     }
 
@@ -268,7 +232,6 @@ static class WebSetup
             Controls.AddRange(new Control[] { desktop, gpu, status, bar, go });
             AcceptButton = go;
 
-            askToken = () => (string)Invoke(new Func<string>(TokenDialog));
             int shown = -1;
             report = (done, total) =>
             {
@@ -323,19 +286,6 @@ static class WebSetup
                     BeginInvoke(new Action(() => { status.Text = e.Message; go.Enabled = release != null; MessageBox.Show(this, e.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error); }));
                 }
             });
-        }
-
-        string TokenDialog()
-        {
-            using (var d = new Form { Text = "GitHub token", Font = Font, ClientSize = new Size(460, 160), FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, StartPosition = FormStartPosition.CenterParent })
-            {
-                var box = new TextBox { Left = 16, Top = 80, Width = 428, UseSystemPasswordChar = true };
-                var ok = new Button { Left = 344, Top = 116, Width = 100, Height = 30, Text = "Tiếp tục", DialogResult = DialogResult.OK };
-                d.Controls.Add(new Label { Left = 16, Top = 14, Width = 428, Height = 60, Text = "Repo này riêng tư. Dán GitHub token có quyền đọc " + Repo + " (quyền Contents = Read-only). Token được lưu mã hoá trên máy này." });
-                d.Controls.AddRange(new Control[] { box, ok });
-                d.AcceptButton = ok;
-                return d.ShowDialog(this) == DialogResult.OK ? box.Text : null;
-            }
         }
     }
 }

@@ -6,11 +6,11 @@
 - **Bản Chuẩn (Electron):** tải [ArikoBot-WebSetup.exe](https://github.com/linhcscscs/ArikoBot/raw/installer/ArikoBot-WebSetup.exe) (nhánh `installer`).
 - **Bản Rust Native (GPUI + WGC Capture, nhẹ hơn, không cần Electron):** tải [ArikoBot-Rust-Setup.exe](https://github.com/linhcscscs/ArikoBot/raw/installer/ArikoBot-Rust-Setup.exe) (tự cài `rust + native + capture` và truyền `/RUST`).
 
-Cả hai bản đều tải bản phát hành mới nhất, kiểm tra SHA-256 từng file rồi cài. Repo riêng tư nên lúc bắt đầu cài nó hỏi GitHub token chỉ đọc (quyền Contents = Read-only); token được lưu mã hoá trên máy (`%LOCALAPPDATA%\VideoTranslator\github.key`), app dùng lại để cập nhật. Chương trình không chứa sẵn token nào.
+Cả hai bản đều tải bản phát hành mới nhất từ repo công khai, kiểm tra SHA-256 từng file rồi cài — không cần nhập GitHub token.
 
 **Cách thủ công:**
 
-1. Mở trang [Releases](https://github.com/linhcscscs/ArikoBot/releases) (repo riêng tư: cần tài khoản có quyền).
+1. Mở trang [Releases](https://github.com/linhcscscs/ArikoBot/releases).
 2. Tải **tất cả** file của một bản phát hành vào cùng một thư mục: `ArikoBot-Setup.exe`, `release.json`, các file `app.zip.*`, `ui.zip.*`, `runtime.zip.*` (thêm `desktop.zip.*`, `gpu.zip.*` nếu cần).
 3. Chạy `ArikoBot-Setup.exe`, chọn thư mục cài, xuất, nhập (Enter = mặc định).
    - Bộ cài là cửa sổ: chọn thư mục, cấu hình (**Chuẩn (Electron)** / **Rust Native** / **Trình duyệt**) và thành phần. `desktop.zip.001…` bỏ bằng `/NODESKTOP`; bật cấu hình Rust Native bằng `/RUST` (hoặc `/EDITION=rust`).

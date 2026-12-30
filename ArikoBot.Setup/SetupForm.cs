@@ -9,7 +9,7 @@ sealed class SetupForm : Form
 {
     public int ExitCode = 1; // closed without installing
 
-    readonly TextBox target = new(), export = new(), import = new(), token = new() { UseSystemPasswordChar = true };
+    readonly TextBox target = new(), export = new(), import = new();
     readonly CheckBox desktop = new(), gpu = new(), voice = new(), native = new(), capture = new(), open = new() { Checked = true };
     readonly ComboBox language = new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat };
     readonly ComboBox edition = new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat };
@@ -21,7 +21,7 @@ sealed class SetupForm : Form
     readonly FlowLayoutPanel flow = new() { FlowDirection = FlowDirection.RightToLeft, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Anchor = AnchorStyles.Right, BackColor = Color.Transparent };
     readonly TableLayoutPanel bodyContent = new() { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1, ColumnStyles = { new ColumnStyle(SizeType.Percent, 100) } };
     readonly FireProgressBar bar = new() { Visible = false };
-    readonly AriesButton installBtn = new() { Variant = "primary" }, cancelBtn = new() { Variant = "secondary" }, moreBtn = new() { Variant = "ghost" };
+    readonly AriesButton installBtn = new() { Variant = "primary" }, cancelBtn = new() { Variant = "secondary" };
     readonly MascotBox mascot = new();
     readonly ToolTip tips = new();
 
@@ -41,7 +41,6 @@ sealed class SetupForm : Form
     System.Windows.Forms.Timer? previewTimer;           // /PREVIEW=extracting's simulator, stopped by /SHOT and on close
     Label? updateLine;                                  // the "Đang cập nhật: …" line, kept so Relabel can translate it
     readonly List<(CheckBox Box, string Name, string Suffix)> compBoxes = []; // names apart from the MB suffix, so Relabel finds them in Texts (review P1-4)
-    bool tokenShown;
     string lang = "vi";
     string releaseVersion = "";
     readonly Stopwatch clock = new();
@@ -290,19 +289,6 @@ sealed class SetupForm : Form
         var (card, rows) = NewCard();
         open.AutoSize = true; Said(open, "Mở Ariko Bot sau khi cài"); wrapBoxes.Add(open);
         rows.Controls.Add(open, 0, 0);
-        Said(moreBtn, "Tuỳ chọn cập nhật (GitHub token chỉ đọc)");
-        moreBtn.TextAlign = ContentAlignment.MiddleLeft; moreBtn.AutoSize = true; moreBtn.Padding = new Padding(0);
-        var tokenRow = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Visible = File.Exists(KeyFile), Anchor = AnchorStyles.Left | AnchorStyles.Right, ColumnStyles = { new ColumnStyle(SizeType.Percent, 100) } };
-        moreBtn.Click += (_, _) => { tokenShown = !tokenShown; tokenRow.Visible = tokenShown; moreBtn.Text = L("Tuỳ chọn cập nhật (GitHub token chỉ đọc)") + (tokenShown ? " ▾" : " ▸"); FitHeight(); };
-        rows.Controls.Add(moreBtn, 0, 1);
-        tokenShown = tokenRow.Visible;
-        if (tokenShown) moreBtn.Text += " ▾"; else moreBtn.Text += " ▸";
-        var lab = Said(new Label { AutoSize = true }, File.Exists(KeyFile) ? "GitHub token để cập nhật (đã lưu; nhập để thay)" : "GitHub token chỉ đọc để cập nhật (có thể để trống)");
-        lab.Margin = new Padding(3, 6, 3, 2); wrapLabels.Add(lab);
-        tokenRow.Controls.Add(lab, 0, 0);
-        token.Height = S(26); token.Dock = DockStyle.Top; tokenRow.Controls.Add(token, 0, 1);
-        wrapBoxes.Add(tokenRow); // VT-1: same overflow risk as the Input() rows once a long token stretches the box
-        rows.Controls.Add(tokenRow, 0, 2);
         SizeCard(card, rows);
         return card;
     }
@@ -482,8 +468,6 @@ sealed class SetupForm : Form
     {
         foreach (var (control, text) in texts) control.Text = L(text);
         foreach (var (box, name, suffix) in compBoxes) box.Text = L(name) + suffix;   // dictionary keys were registered bare, sizes ride outside them
-        // the buttons whose label moves with state must not lose it to the plain table: moreBtn keeps its arrow, install its caption (review P1-4)
-        moreBtn.Text = L("Tuỳ chọn cập nhật (GitHub token chỉ đọc)") + (tokenShown ? " ▾" : " ▸");
         if (updateLine is { } ul) ul.Text = L("Đang cập nhật: ") + ModuleNames();
         // spec §3.4's label table: "Cập nhật" whenever an older install sits on the target, not only under /UPDATE (V review F-06)
         installBtn.Text = ExitCode == 0 ? L("Đóng") : updating || found.Visible ? L("Cập nhật") : L("Cài đặt");
@@ -548,7 +532,7 @@ sealed class SetupForm : Form
         bar.Height = S(8);
         installBtn.Height = S(36); installBtn.Width = S(160);
         cancelBtn.Height = S(36); cancelBtn.Width = S(110);
-        target.Height = export.Height = import.Height = token.Height = S(26);
+        target.Height = export.Height = import.Height = S(26);
         footer.Padding = new Padding(S(16), S(11), S(16), S(12));
         status.Height = eta.Height = Math.Max(S(20), Font.Height + S(4));   // fixed-height footer rows must follow the DPI too (V recheck V7)
         MinimumSize = new Size(S(540), S(updating ? 240 : 440));
@@ -586,9 +570,9 @@ sealed class SetupForm : Form
             body.BackColor = bodyContent.BackColor = footer.BackColor = SystemColors.Control;
             status.ForeColor = eta.ForeColor = disk.ForeColor = found.ForeColor = SystemColors.WindowText;
             language.BackColor = SystemColors.Control; language.ForeColor = SystemColors.WindowText;
-            foreach (var box in new[] { target, export, import, token }) { box.BackColor = SystemColors.Window; box.ForeColor = SystemColors.WindowText; }
+            foreach (var box in new[] { target, export, import }) { box.BackColor = SystemColors.Window; box.ForeColor = SystemColors.WindowText; }
             foreach (var c in bodyContent.Controls.OfType<CardPanel>()) { c.Theme = null; c.BackColor = Color.Transparent; Plain(((TableLayoutPanel)c.Tag!).Controls); c.Invalidate(); }
-            foreach (var b in new[] { installBtn, cancelBtn, moreBtn }) { b.Theme = null; b.Invalidate(); }
+            foreach (var b in new[] { installBtn, cancelBtn }) { b.Theme = null; b.Invalidate(); }
             bar.Theme = null; bar.Invalidate();
             void Plain(Control.ControlCollection cs)
             {
@@ -614,8 +598,8 @@ sealed class SetupForm : Form
         footer.BackColor = t.Panel;
         status.ForeColor = t.Text; eta.ForeColor = t.Mute; disk.ForeColor = diskLow ? t.Err : t.Mute;   // a red "không đủ chỗ" must survive a theme repaint (review P1-4)
         language.BackColor = t.Field; language.ForeColor = t.Text;
-        foreach (var box in new[] { target, export, import, token }) { box.BackColor = t.Field; box.ForeColor = t.Text; }
-        foreach (var b in new[] { installBtn, cancelBtn, moreBtn }) { b.Theme = t; b.Invalidate(); }
+        foreach (var box in new[] { target, export, import }) { box.BackColor = t.Field; box.ForeColor = t.Text; }
+        foreach (var b in new[] { installBtn, cancelBtn }) { b.Theme = t; b.Invalidate(); }
         bar.Theme = t; bar.Invalidate();
         void Repaint(Control.ControlCollection cs)
         {
@@ -627,13 +611,6 @@ sealed class SetupForm : Form
                 case AriesButton ab: ab.Theme = t; ab.Invalidate(); break;
             }
         }
-    }
-
-    static string KeyFile => Environment.GetEnvironmentVariable("VT_KEY_FILE") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoTranslator", "github.key");
-    static void SaveToken(string value)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(KeyFile)!);
-        File.WriteAllText(KeyFile, Convert.ToBase64String(System.Security.Cryptography.ProtectedData.Protect(System.Text.Encoding.UTF8.GetBytes(value), null, System.Security.Cryptography.DataProtectionScope.CurrentUser)));
     }
 
     /// <summary>One honest bar: bytes through every chosen package, monotonic, never back to 0 between them.</summary>
@@ -718,8 +695,6 @@ sealed class SetupForm : Form
         try
         {
             (where, launch) = await Task.Run(() => Installer.Run(o, p => ((IProgress<InstallProgress>)report).Report(p)));
-            if (token.Text.Trim() is { Length: > 0 } key)
-                try { SaveToken(key); } catch (Exception) { /* installed already: a key file that will not write must not undo the run (review P0-6) */ }
             ExitCode = 0;
             busy = false;
             bar.SetBusy(false); bar.Maximum = 100; bar.Value = 100;
