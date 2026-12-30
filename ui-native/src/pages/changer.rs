@@ -20,10 +20,7 @@ use gpui_component::{
 };
 use serde_json::{json, Value};
 
-use crate::kit::{self, request, said, tx, tx_with, Method};
-
-/// A page the menu has left is not drawn: its timers stop once this long has passed since the last frame.
-const HIDDEN: Duration = Duration::from_secs(7);
+use crate::kit::{self, request, said, tx, tx_with, Method, HIDDEN};
 
 /// The preference both changer pages share with the web (`frontend/src/lib/changer.js:26`).
 pub(crate) const PREF_KEY: &str = "vt-changer";
@@ -512,20 +509,9 @@ impl ChangerPage {
     }
 
     fn pick_file(&mut self, target: Entity<InputState>, cx: &mut Context<Self>) {
-        let prompt = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
-        cx.spawn(async move |this, cx| {
-            let chosen = match prompt.await {
-                Ok(Ok(Some(paths))) => paths.into_iter().next(),
-                _ => None,
-            };
-            let Some(path) = chosen else { return };
-            this.update(cx, |page: &mut ChangerPage, cx| {
-                page.picked.push((target, path.to_string_lossy().into_owned()));
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
+        kit::pick_file(cx, move |page, _, path| {
+            page.picked.push((target, path.to_string_lossy().into_owned()));
+        });
     }
 
     fn pick_folder(&mut self, cx: &mut Context<Self>) {
@@ -552,20 +538,6 @@ impl ChangerPage {
     }
 
     // ----------------------------------------------------------------- render
-
-    fn card(&self, title: SharedString, cx: &App) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-    }
 
     fn hint(text: impl IntoElement, cx: &App) -> gpui::Div {
         div().text_sm().text_color(cx.theme().muted_foreground).child(text)
@@ -659,8 +631,7 @@ impl ChangerPage {
         let ai = self.state["ai"].as_str().filter(|s| !s.is_empty());
         let error = self.state["error"].as_str().filter(|s| !s.is_empty());
         let start_label = if running { tx(cx, "STOP") } else { tx(cx, "START_CHANGING_VOICE") };
-        let mut body = self
-            .card(tx(cx, "DEVICES"), cx)
+        let mut body = kit::card(cx, Some(tx(cx, "DEVICES")))
             .child(
                 div()
                     .flex()
@@ -770,7 +741,7 @@ impl ChangerPage {
             .flex_col()
             .gap_2()
             .child(
-                self.card(tx(cx, "VOICE_PRESETS"), cx)
+                kit::card(cx, Some(tx(cx, "VOICE_PRESETS")))
                     .child(div().flex().flex_wrap().gap_2().children(preset_chips))
                     .child(div().flex().flex_wrap().gap_x_6().gap_y_2().children(slider_rows))
                     .child(div().flex().flex_wrap().gap_4().child(
@@ -806,7 +777,7 @@ impl ChangerPage {
             .flex_col()
             .gap_2()
             .child(
-                self.card(tx(cx, "AI_VOICE_RVC_V2"), cx)
+                kit::card(cx, Some(tx(cx, "AI_VOICE_RVC_V2")))
                     .when(!content, |d| {
                         d.child(Self::hint(tx(cx, "BASE_MODELS_NEEDED_ONCE_378_MB"), cx))
                             .child(
@@ -850,7 +821,7 @@ impl ChangerPage {
             .flex_col()
             .gap_2()
             .child(
-                self.card(tx(cx, "VIRTUAL_MICROPHONE"), cx)
+                kit::card(cx, Some(tx(cx, "VIRTUAL_MICROPHONE")))
                     .child(if virtual_mic {
                         Self::hint(tx(cx, "VIRTUAL_MICROPHONE_INSTALLED_SET_OUTPUT_HERE"), cx).into_any_element()
                     } else {
@@ -925,7 +896,7 @@ impl Render for ChangerPage {
                 .flex()
                 .flex_col()
                 .gap_4()
-                .child(self.card(tx(cx, "VOICE_CHANGER"), cx).child(Self::hint(tx(cx, "DOWNLOADING"), cx)))
+                .child(kit::card(cx, Some(tx(cx, "VOICE_CHANGER"))).child(Self::hint(tx(cx, "DOWNLOADING"), cx)))
                 .into_any_element();
         }
         if !self.engine_present() {
@@ -935,7 +906,7 @@ impl Render for ChangerPage {
                 .flex_col()
                 .gap_4()
                 .child(
-                    self.card(tx(cx, "VOICE_CHANGER"), cx)
+                    kit::card(cx, Some(tx(cx, "VOICE_CHANGER")))
                         .child(Self::hint(tx(cx, "VOICE_CHANGER_NOT_INSTALLED_SETTINGS_CHECK"), cx))
                         .children(message.map(|m| div().text_sm().text_color(theme.danger).child(m))),
                 )

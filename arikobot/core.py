@@ -18,6 +18,8 @@ def lib():
     core.vt_media_format.argtypes, core.vt_media_format.restype = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p], ctypes.c_char_p
     core.vt_image_format.argtypes, core.vt_image_format.restype = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_uint64], ctypes.c_char_p
     core.vt_is_image.argtypes, core.vt_is_image.restype = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_char_p, ctypes.c_uint64], ctypes.c_int32
+    core.vt_srt_parse.argtypes, core.vt_srt_parse.restype = [ctypes.c_char_p], ctypes.c_void_p
+    core.vt_srt_free.argtypes, core.vt_srt_free.restype = [ctypes.c_void_p], None
     return core
 
 
@@ -70,6 +72,19 @@ def is_image(head, ext, max_pixels=0):
         return False
     buf = bytes(head)
     return bool(lib().vt_is_image(buf, len(buf), ext.encode("utf-8"), int(max_pixels)))
+
+
+def srt_parse(text):
+    """Parse an SRT string into [[start, end, text], ...]. Empty or unparsable text returns [].
+    One source of truth shared by Python (subtitles.py) and C# (Shorts.cs)."""
+    if not text:
+        return []
+    reply = lib().vt_srt_parse(text.encode("utf-8"))
+    try:
+        out = json.loads(ctypes.string_at(reply))
+    finally:
+        lib().vt_srt_free(reply)
+    return [(float(a), float(b), str(t)) for a, b, t in out]
 
 
 def chat(**request):

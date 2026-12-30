@@ -2,7 +2,7 @@
    its frame, timing and (with AI on) a classification + remake plan. Data comes from AnalyzeController.cs. */
 import { tx } from '../../i18n/core.js';
 import { useRef, useState } from 'react';
-import { useApp } from '../../context.jsx';
+import { useApp } from '../../state/AppContext.jsx';
 import { responseError } from '../../lib/api.js';
 import { Card, Msg, Empty, PathInput, Wide } from '../../components/ui.jsx';
 import Mascot from '../../components/Mascot.jsx';

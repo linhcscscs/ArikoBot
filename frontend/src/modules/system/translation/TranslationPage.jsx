@@ -1,6 +1,6 @@
 import { tx } from '../../../i18n/core.js';
 import { useEffect, useRef, useState } from 'react';
-import { useApp } from '../../../context.jsx';
+import { useApp } from '../../../state/AppContext.jsx';
 import { api } from '../../../lib/api.js';
 import { flush } from '../../../lib/prefs.js';
 import { LANGS, MODELS } from '../../../lib/langs.js';

@@ -1,7 +1,7 @@
 /* Skill: my skills and the store as two tabs of one page. The tab follows the address: #skills is Mine, #market the store
    (`market` stays a page id for stored switches and old links, see tabOf in index.js). Both tabs stay mounted so a draft survives. */
 import { tx } from '../../i18n/core.js';
-import { useApp } from '../../context.jsx';
+import { useApp } from '../../state/AppContext.jsx';
 import Tabs from '../../components/Tabs.jsx';
 import SkillsPage from './SkillsPage.jsx';
 import MarketPage from './MarketPage.jsx';

@@ -1,0 +1,205 @@
+/* =====================================================================
+   LAYER 2 — SEMANTIC THEME OVERRIDES (5 of 6; light is the :root default
+   in tokens.css). Values mirror design-system/ariko-bot/tokens.json
+   semantic.{dark,cyber,cinema,contrast,simple} 1:1 (task U4 syncs these
+   hexes to ui-native/src/theme.rs). Every text/background and button
+   :hover pair meets WCAG AA >= 4.5:1. lib/theme.js sets data-theme.
+   ===================================================================== */
+:root[data-theme="dark"] {
+  --bg: var(--p-navy-900);
+  --panel: var(--p-navy-750);
+  --panel2: var(--p-navy-700);
+  --line: #36426e;
+  --line2: #7483b5;
+  --text: #e9edf7;
+  --mute: #a3afcc;
+  --accent: var(--p-sky-300);
+  --accent2: var(--p-sky-400);
+  --on-accent: var(--p-navy-950);
+  --sel: #1f3560;
+  --ok: var(--p-green-400);
+  --okbg: #0f3326;
+  --err: var(--p-red-300);
+  --errbg: #451a1d;
+  --on-err: var(--p-navy-950);
+  --warn: var(--p-amber-300);
+  --warnbg: #3a2f10;
+  --run: #7dd3fc;
+  --runbg: #0c2d48;
+  --cue: var(--p-gold-400);
+  --ink: var(--p-navy-800);
+  --rail: var(--p-navy-950);
+  --rail-text: #c3cce0;
+  --rail-on: var(--cue);
+  --rail-mark: var(--cue);
+  --colbg: var(--p-navy-850);
+  --r: 12px;
+  --rc: 8px;
+  --fire: var(--p-fire);
+  --go: var(--p-fire);
+  --shadow: 0 1px 3px #0007;
+  color-scheme: dark;
+}
+
+:root[data-theme="cyber"] {
+  --bg: var(--p-navy-950);
+  --panel: #111830;
+  --panel2: #19223f;
+  --line: #2b3a66;
+  --line2: #5a71ad;
+  --text: #eaf6ff;
+  --mute: #8fa3c9;
+  --accent: #2de2e6;
+  --accent2: #1fb8bd;
+  --on-accent: var(--p-navy-950);
+  --sel: #10394a;
+  --ok: #4dffb0;
+  --okbg: #0d3326;
+  --err: #ff5c8a;
+  --errbg: #3f1324;
+  --on-err: var(--p-navy-950);
+  --warn: var(--p-gold-400);
+  --warnbg: #332a0a;
+  --run: #67e8f9;
+  --runbg: #083344;
+  --cue: #2de2e6;
+  --cyber-signal: var(--p-pink-500);
+  --ink: var(--p-navy-950);
+  --rail: #060913;
+  --rail-text: #9fc9e8;
+  --rail-on: var(--cue);
+  --rail-mark: var(--cue);
+  --colbg: #0e1428;
+  --r: 2px;
+  --rc: 2px;
+  --fire: repeating-linear-gradient(115deg, var(--accent) 0 12px, transparent 12px 16px);
+  --go: var(--cue);
+  --shadow: none;
+  color-scheme: dark;
+}
+
+:root[data-theme="cinema"] {
+  --bg: #17120f;
+  --panel: #221b16;
+  --panel2: #2c231c;
+  --line: #4a3b2e;
+  --line2: #8a735c;
+  --text: #f4eadc;
+  --mute: #b6a591;
+  --accent: #e9a23b;
+  --accent2: #c9862a;
+  --on-accent: #1d150d;
+  --sel: #3d2d18;
+  --ok: #8fd18a;
+  --okbg: #1c311b;
+  --err: #ff8a7a;
+  --errbg: #3e1b18;
+  --on-err: #1d150d;
+  --warn: var(--p-amber-300);
+  --warnbg: #3a2f10;
+  --run: #f3c16c;
+  --runbg: #3a2810;
+  --cue: #e9a23b;
+  --ink: #1d150d;
+  --rail: #0f0b08;
+  --rail-text: #c4b29c;
+  --rail-on: var(--cue);
+  --rail-mark: var(--cue);
+  --colbg: #1c1612;
+  --r: 6px;
+  --rc: 6px;
+  --fire: var(--p-fire);
+  --go: var(--cue);
+  --shadow: none;
+  color-scheme: dark;
+}
+
+:root[data-theme="contrast"] {
+  --bg: var(--p-black);
+  --panel: var(--p-black);
+  --panel2: #141414;
+  --line: var(--p-white);
+  --line2: var(--p-white);
+  --text: var(--p-white);
+  --mute: #e0e0e0;
+  --accent: #8fd8ff;
+  --accent2: var(--p-white);
+  --on-accent: var(--p-black);
+  --sel: #003a5c;
+  --ok: #5dff9a;
+  --okbg: #002b11;
+  --err: #ff9090;
+  --errbg: #330000;
+  --on-err: var(--p-black);
+  --warn: #ffeb3b;
+  --warnbg: #2b2700;
+  --run: #8fd8ff;
+  --runbg: #002233;
+  --cue: #ffeb3b;
+  --ink: var(--p-black);
+  --rail: var(--p-black);
+  --rail-text: var(--p-white);
+  --rail-on: #ffeb3b;
+  --rail-mark: #ffeb3b;
+  --colbg: var(--p-black);
+  --r: 4px;
+  --rc: 4px;
+  --fire: var(--cue);
+  --go: var(--cue);
+  --shadow: none;
+  color-scheme: dark;
+}
+
+/* simple: flat and quiet. Paper, ink, one blue; no fire, no shadow, small
+   corners; the rail keeps its ink, marked in sky blue. */
+:root[data-theme="simple"] {
+  --bg: #f6f7f9;
+  --panel: var(--p-white);
+  --panel2: #eef0f3;
+  --line: #c9ced6;
+  --line2: #8a93a3;
+  --text: #1c2029;
+  --mute: #565e6c;
+  --accent: #1d5bbf;
+  --accent2: #174a9c;
+  --on-accent: var(--p-white);
+  --sel: #e4ecfa;
+  --ok: var(--p-green-600);
+  --okbg: #e2f5ec;
+  --err: var(--p-red-600);
+  --errbg: #fdeaea;
+  --on-err: var(--p-white);
+  --warn: var(--p-amber-800);
+  --warnbg: var(--p-amber-100);
+  --run: #1d5bbf;
+  --runbg: #e4ecfa;
+  --cue: var(--accent);
+  --ink: var(--p-white);
+  --rail: var(--p-navy-800);
+  --rail-text: #c3cce0;
+  --rail-on: var(--p-white);
+  --rail-mark: var(--p-sky-300);
+  --colbg: var(--p-white);
+  --r: 6px;
+  --rc: 6px;
+  --fire: var(--accent);
+  --go: var(--accent);
+  --shadow: none;
+  color-scheme: light;
+}
+
+/* the dark looks share a deeper popover shadow */
+:root:is([data-theme="dark"], [data-theme="cyber"], [data-theme="cinema"], [data-theme="contrast"]) {
+  --pop: 0 2px 6px #0008, 0 24px 48px -16px #000c;
+}
+
+/* cyberpunk typography & scanline body wash (theme-flavoured base) */
+[data-theme="cyber"] h1,
+[data-theme="cyber"] h2,
+[data-theme="cyber"] h3 {
+  font-family: Bahnschrift, "Segoe UI", system-ui, sans-serif;
+  letter-spacing: .04em;
+}
+[data-theme="cyber"] body {
+  background: linear-gradient(var(--bg) 96%, color-mix(in srgb, var(--accent) 7%, transparent) 0) 0 0 / 100% 32px, var(--bg);
+}

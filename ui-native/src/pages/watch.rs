@@ -11,13 +11,11 @@ use gpui_component::{
 };
 use serde_json::{json, Value};
 
-use crate::kit::{from_server, request, text, tx, tx_with, Method};
+use crate::kit::{from_server, request, text, tx, tx_with, Method, HIDDEN};
 use crate::pages::source::{build_job_fields, parse_common_settings, parse_presets, parse_skills, resolve_skill_text, SubStyle, VideoSettings};
 
 /// The server scans every ten seconds; five-second refresh is enough to see a job appear.
 const POLL: Duration = Duration::from_millis(5000);
-/// Past this long without a render the page counts as hidden and the clock stops.
-const HIDDEN: Duration = Duration::from_secs(7);
 
 struct Watch {
     prefs: Option<Value>,

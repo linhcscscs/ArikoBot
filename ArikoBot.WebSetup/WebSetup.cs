@@ -1,7 +1,7 @@
-// VideoTranslator web installer (window): downloads the latest GitHub Release, checks every file, then runs its VideoTranslator-Setup.exe.
+// ArikoBot web installer (window): downloads the latest GitHub Release, checks every file, then runs its ArikoBot-Setup.exe.
 // Built with the compiler that ships with Windows (tools/make-web-setup.ps1), so it is tiny and needs nothing installed: keep to C# 5.
 //   Optional packages: desktop.zip.* (own window; /NODESKTOP skips) and gpu.zip.* (NVIDIA; only when ticked or /GPU).
-//   VideoTranslator-WebSetup.exe [/S] [/GPU|/NOGPU] [/NODESKTOP] [/D=C:\target] [/EXPORT=D:\out] [/IMPORT=D:\in]    (passed on to the installer)
+//   ArikoBot-WebSetup.exe [/S] [/GPU|/NOGPU] [/NODESKTOP] [/D=C:\target] [/EXPORT=D:\out] [/IMPORT=D:\in]    (passed on to the installer)
 // Private repository: GITHUB_TOKEN, else the token saved on this machine, else asked for and then saved (encrypted for this
 // Windows user; the app reads the same file for its updates). No token is ever part of the program.
 // A token is only sent to api.github.com.
@@ -21,6 +21,11 @@ using System.Windows.Forms;
 static class WebSetup
 {
     const string Repo = "linhcscscs/ArikoBot";
+#if RUST_EDITION
+    const bool IsRustEdition = true;
+#else
+    const bool IsRustEdition = false;
+#endif
     static string api = "https://api.github.com";
     static string token;
 
@@ -48,29 +53,41 @@ static class WebSetup
         try
         {
             var release = Latest();
-            return Install(release, args, !Has(args, "/NODESKTOP"), Has(args, "/GPU") && !Has(args, "/NOGPU"));
+            bool desktop = IsRustEdition ? Has(args, "/DESKTOP") : !Has(args, "/NODESKTOP");
+            bool gpu = Has(args, "/GPU") && !Has(args, "/NOGPU");
+            bool native = (IsRustEdition || Has(args, "/NATIVE")) && !Has(args, "/NONATIVE");
+            bool capture = (IsRustEdition || Has(args, "/CAPTURE")) && !Has(args, "/NOCAPTURE");
+            return Install(release, args, desktop, gpu, native, capture);
         }
         catch (Exception e) { Console.Error.WriteLine("Lỗi: " + e.Message); return 2; }
     }
 
-    static List<Dictionary<string, object>> Assets(Dictionary<string, object> release, bool desktop, bool gpu)
+    static List<Dictionary<string, object>> Assets(Dictionary<string, object> release, bool desktop, bool gpu, bool native, bool capture)
     {
         var tag = (string)release["tag_name"];
         var assets = ((System.Collections.IEnumerable)release["assets"]).Cast<Dictionary<string, object>>()
             // exact names only: a release can never make us write outside the download folder
-            .Where(a => Regex.IsMatch((string)a["name"], @"^(VideoTranslator-Setup\.exe|release\.json|(?!(desktop|gpu)\.)[a-z]{1,20}\.zip\.\d{3})$")
+            .Where(a => Regex.IsMatch((string)a["name"], @"^((ArikoBot|VideoTranslator)-Setup\.exe|release\.json|(?!(desktop|gpu|native|capture)\.)[a-z]{1,20}\.zip\.\d{3})$")
                 || desktop && Regex.IsMatch((string)a["name"], @"^desktop\.zip\.\d{3}$")
-                || gpu && Regex.IsMatch((string)a["name"], @"^gpu\.zip\.\d{3}$")).ToList();
-        if (!assets.Any(a => (string)a["name"] == "VideoTranslator-Setup.exe") || !assets.Any(a => ((string)a["name"]).StartsWith("runtime.zip")))
+                || gpu && Regex.IsMatch((string)a["name"], @"^gpu\.zip\.\d{3}$")
+                || native && Regex.IsMatch((string)a["name"], @"^native\.zip\.\d{3}$")
+                || capture && Regex.IsMatch((string)a["name"], @"^capture\.zip\.\d{3}$")).ToList();
+        var setupName = SetupAsset(assets);
+        if (!assets.Any(a => (string)a["name"] == setupName) || !assets.Any(a => ((string)a["name"]).StartsWith("runtime.zip")))
             throw new Exception("Bản phát hành " + tag + " không có đủ file cài đặt.");
         return assets;
     }
 
+    static string SetupAsset(IEnumerable<Dictionary<string, object>> assets)
+    {
+        return assets.Any(a => (string)a["name"] == "ArikoBot-Setup.exe") ? "ArikoBot-Setup.exe" : "VideoTranslator-Setup.exe";
+    }
+
     static long Size(IEnumerable<Dictionary<string, object>> assets) { return assets.Sum(a => Convert.ToInt64(a["size"])); }
 
-    static int Install(Dictionary<string, object> release, string[] args, bool desktop, bool gpu)
+    static int Install(Dictionary<string, object> release, string[] args, bool desktop, bool gpu, bool native, bool capture)
     {
-        var assets = Assets(release, desktop, gpu);
+        var assets = Assets(release, desktop, gpu, native, capture);
         var folder = Path.Combine(Path.GetTempPath(), "VideoTranslator-download", Regex.Replace((string)release["tag_name"], @"[^\w.\-]", "_"));
         Directory.CreateDirectory(folder);
         long total = Size(assets), done = 0;
@@ -91,10 +108,13 @@ static class WebSetup
 
         // the choice made here is passed on, so files left from an earlier run are not installed against it
         var pass = args.ToList();
+        if (IsRustEdition && !Has(args, "/RUST")) pass.Add("/RUST");
         if (!desktop && !Has(args, "/NODESKTOP")) pass.Add("/NODESKTOP");
         if (!gpu && !Has(args, "/NOGPU")) pass.Add("/NOGPU");
         if (gpu && !Has(args, "/GPU")) pass.Add("/GPU");
-        var start = new ProcessStartInfo(Path.Combine(folder, "VideoTranslator-Setup.exe"), string.Join(" ", pass.Select(Quote))) { UseShellExecute = false, WorkingDirectory = folder };
+        if (native && !IsRustEdition && !Has(args, "/NATIVE")) pass.Add("/NATIVE");
+        if (capture && !IsRustEdition && !Has(args, "/CAPTURE")) pass.Add("/CAPTURE");
+        var start = new ProcessStartInfo(Path.Combine(folder, SetupAsset(assets)), string.Join(" ", pass.Select(Quote))) { UseShellExecute = false, WorkingDirectory = folder };
         using (var p = Process.Start(start))
         {
             p.WaitForExit();
@@ -117,7 +137,7 @@ static class WebSetup
     static HttpWebRequest Request(string url, string accept, bool first)
     {
         var r = (HttpWebRequest)WebRequest.Create(url);
-        r.UserAgent = "VideoTranslator-WebSetup";
+        r.UserAgent = "ArikoBot-WebSetup";
         r.Accept = accept;
         r.AllowAutoRedirect = false;
         // the token goes with the API request only, never along a redirect to the storage host a download comes from
@@ -235,7 +255,7 @@ static class WebSetup
 
         public Window(string[] args)
         {
-            Text = "Tải và cài Ariko Bot";
+            Text = IsRustEdition ? "Tải và cài Ariko Bot (Rust Native)" : "Tải và cài Ariko Bot";
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Font = new Font("Segoe UI", 9.5f);
             AutoScaleDimensions = new SizeF(96, 96);
@@ -260,17 +280,19 @@ static class WebSetup
             Shown += (o, e) => Background(() => Latest(), found =>
             {
                 release = found;
-                Func<string, long> size = prefix => Size(Assets(release, true, true).Where(a => ((string)a["name"]).StartsWith(prefix))) / 1048576;
-                Option(desktop, "Cửa sổ riêng", size("desktop."), !Has(args, "/NODESKTOP"));
+                Func<string, long> size = prefix => Size(Assets(release, true, true, true, true).Where(a => ((string)a["name"]).StartsWith(prefix))) / 1048576;
+                Option(desktop, "Cửa sổ riêng", size("desktop."), IsRustEdition ? Has(args, "/DESKTOP") : !Has(args, "/NODESKTOP"));
                 Option(gpu, "Tăng tốc bằng card NVIDIA", size("gpu."), Has(args, "/GPU") && !Has(args, "/NOGPU"));
-                status.Text = "Bản " + release["tag_name"] + ". Phần chính: " + (size("app.") + size("ui.") + size("runtime.")) + " MB.";
+                status.Text = "Bản " + release["tag_name"] + ". Phần chính: " + (size("app.") + size("ui.") + size("runtime.") + size("rust.")) + " MB.";
                 go.Enabled = true;
             });
             go.Click += (o, e) =>
             {
                 go.Enabled = desktop.Enabled = gpu.Enabled = false;
                 bool d = desktop.Checked, g = gpu.Checked;
-                Background(() => Install(release, args, d, g), code =>
+                bool nat = (IsRustEdition || Has(args, "/NATIVE")) && !Has(args, "/NONATIVE");
+                bool cap = (IsRustEdition || Has(args, "/CAPTURE")) && !Has(args, "/NOCAPTURE");
+                Background(() => Install(release, args, d, g, nat, cap), code =>
                 {
                     ExitCode = code;
                     if (code == 0) { Close(); return; }

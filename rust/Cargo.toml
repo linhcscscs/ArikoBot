@@ -1,6 +1,6 @@
 [workspace]
-members = ["vtcore", "voice"]
-# voice needs MinGW's dlltool on PATH; the plain build stays without it
+members = ["vtcore", "voice", "capture"]
+# voice & capture need MinGW's dlltool on PATH; the plain build stays without them
 default-members = ["vtcore"]
 resolver = "3"
 

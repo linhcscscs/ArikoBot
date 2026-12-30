@@ -24,17 +24,21 @@ public static class Shorts
 
     public static List<SubLine> ParseSrt(string text)
     {
+        var parsed = VtCore.ParseSrt(text);
         var lines = new List<SubLine>();
-        foreach (var block in Regex.Split(text.TrimStart('\uFEFF').Replace("\r", ""), @"\n\s*\n"))
+        foreach (var entry in parsed)
         {
-            var rows = block.Split('\n').Where(r => r.Trim() != "").ToList();
-            var i = rows.FindIndex(r => r.Contains("-->"));
-            if (i < 0) continue;
-            var t = rows[i].Split("-->");
-            try { lines.Add(new(Sec(t[0]), Sec(t[1].Trim().Split(' ')[0]), string.Join(' ', rows.Skip(i + 1).Select(r => r.Trim())))); }
-            catch (FormatException) { } // a broken time line drops that line only
+            if (entry is not System.Text.Json.Nodes.JsonArray arr || arr.Count < 3) continue;
+            try
+            {
+                var start = (double)arr[0]!.AsValue();
+                var end = (double)arr[1]!.AsValue();
+                var t = (string)arr[2]!.AsValue();
+                if (end > start) lines.Add(new(start, end, t));
+            }
+            catch (InvalidCastException) { }
         }
-        return [.. lines.Where(l => l.End > l.Start).OrderBy(l => l.Start)];
+        return lines;
     }
 
     /// <summary>Start of an excerpt "from-to" (seconds or [hh:]mm:ss, either side may be empty), as the pipeline's --clip reads it.</summary>

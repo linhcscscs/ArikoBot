@@ -15,7 +15,7 @@ use gpui_component::{
 use regex::Regex;
 use serde_json::{json, Value};
 
-use crate::kit::{self, encode, file_label, from_server, request, text, tx, tx_with, Method};
+use crate::kit::{self, chip, encode, file_label, from_server, request, text, tx, tx_with, Method, SetupPoll};
 use crate::need;
 use super::source::{lang_label, name_preview, LANGS};
 
@@ -308,16 +308,6 @@ fn job_step_summary(job: &Value, cx: &App) -> String {
     }
 }
 
-fn job_error_text(job: &Value, cx: &App) -> Option<String> {
-    let msg = from_server(
-        cx,
-        job["errorCode"].as_str(),
-        job["errorArgs"].as_array().map(Vec::as_slice),
-        job["error"].as_str().unwrap_or_default(),
-    );
-    (!msg.is_empty()).then(|| msg.to_string())
-}
-
 impl ScriptPage {
     fn start_init(&mut self, cx: &mut Context<Self>) {
         if self.init_started {
@@ -364,53 +354,6 @@ impl ScriptPage {
         });
     }
 
-    fn start_setup_poll(&mut self, cx: &mut Context<Self>) {
-        if self.setup_polling {
-            return;
-        }
-        self.setup_polling = true;
-        self.check_setup(cx);
-        cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(Duration::from_secs(3)).await;
-            let keep = this.update(cx, |page, cx| {
-                if !page.setup_polling {
-                    return false;
-                }
-                page.check_setup(cx);
-                true
-            });
-            if !matches!(keep, Ok(true)) {
-                break;
-            }
-        })
-        .detach();
-    }
-
-    fn check_setup(&mut self, cx: &mut Context<Self>) {
-        kit::poll(cx, "/api/setup", |page, answer, cx| {
-            let Ok(s) = answer else { return };
-            let state = s["state"].as_str().unwrap_or_default();
-            let ready = state == "ready";
-            let msg = from_server(
-                cx,
-                s["messageCode"].as_str(),
-                s["messageArgs"].as_array().map(Vec::as_slice),
-                s["message"].as_str().unwrap_or_default(),
-            );
-            page.setup_ready = ready;
-            page.setup_message = if ready {
-                String::new()
-            } else if state == "error" {
-                format!("{} {msg}", tx(cx, "INSTALLATION_ERROR"))
-            } else {
-                msg.to_string()
-            };
-            if ready || state != "installing" {
-                page.setup_polling = false;
-            }
-        });
-    }
-
     fn sync_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.inputs_dirty {
             return;
@@ -429,21 +372,14 @@ impl ScriptPage {
         sync(&self.out_name_input, &self.out_name, window, cx);
     }
 
-    fn job_live(&self) -> bool {
-        self.job
-            .as_ref()
-            .map(|j| matches!(text(j, "status").as_ref(), "queued" | "running"))
-            .unwrap_or(false)
-    }
-
     fn busy(&self) -> bool {
-        self.sending || self.job_live()
+        self.sending || self.job.as_ref().is_some_and(kit::job_live)
     }
 
     fn apply_job(&mut self, job: Value, cx: &mut Context<Self>) {
         let status = text(&job, "status");
         if status == "error" {
-            self.error = job_error_text(&job, cx).or_else(|| Some(tx(cx, "ERROR_2").to_string()));
+            self.error = kit::job_error(&job, cx);
         } else {
             self.error = None;
         }
@@ -615,7 +551,7 @@ impl ScriptPage {
                 Ok(job) => {
                     let id = text(&job, "id").to_string();
                     page.apply_job(job, cx);
-                    if !id.is_empty() && page.job_live() {
+                    if !id.is_empty() && page.job.as_ref().is_some_and(kit::job_live) {
                         page.watch_job(id, cx);
                     }
                 }
@@ -659,7 +595,7 @@ impl ScriptPage {
         cx.spawn(async move |this, cx| loop {
             cx.background_executor().timer(Duration::from_millis(1500)).await;
             let keep = this.update(cx, |page, cx| {
-                if page.poll_token != token || !page.job_live() {
+                if page.poll_token != token || !page.job.as_ref().is_some_and(kit::job_live) {
                     return false;
                 }
                 let job_path = format!("/api/jobs/{}", encode(&id));
@@ -709,35 +645,6 @@ impl ScriptPage {
                 }
             });
         });
-    }
-
-    fn card(&self, cx: &App, title: Option<SharedString>) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .when_some(title, |d, t| d.child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(t)))
-    }
-
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
     }
 
     fn render_job_card(&self, job: &Value, cx: &mut Context<Self>) -> gpui::Div {
@@ -824,7 +731,7 @@ impl ScriptPage {
     fn script_card(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let muted = cx.theme().muted_foreground;
         let hint = tx_with(cx, "ONE_TURN_PER_LINE_AS_LINES", &[tx(cx, "ROLE_NAME_LINE").as_ref(), tx(cx, "ROLE_NAME_LINE_2").as_ref()]);
-        self.card(cx, Some(tx(cx, "MULTI_ROLE_SCRIPT")))
+        kit::card(cx, Some(tx(cx, "MULTI_ROLE_SCRIPT")))
             .child(div().h(px(240.)).w_full().child(Textarea::new(&self.text_input).h(px(240.))))
             .child(div().text_xs().text_color(muted).child(hint))
             .child(div().text_xs().text_color(muted).child(tx(cx, "OR_OPEN_A_TXT_FILE")))
@@ -918,7 +825,7 @@ impl ScriptPage {
                                     .child(if name.is_empty() { tx(cx, "DEFAULT_2") } else { SharedString::from(name.clone()) }),
                             )
                             .child(
-                                Self::chip(SharedString::from(format!("script-voice-{row}")), self.voice_label(&cur, cx), is_open, cx)
+                                chip(SharedString::from(format!("script-voice-{row}")), self.voice_label(&cur, cx), is_open, cx)
                                     .on_click(cx.listener(move |page, _, _, cx| {
                                         page.open = if page.open == Some(OpenMenu::Voice(row)) { None } else { Some(OpenMenu::Voice(row)) };
                                         cx.notify();
@@ -937,7 +844,7 @@ impl ScriptPage {
         ]
         .into_iter()
         .map(|(value, label_code)| {
-            Self::chip(SharedString::from(format!("script-strength-{value}")), tx(cx, label_code), self.strength == value, cx)
+            chip(SharedString::from(format!("script-strength-{value}")), tx(cx, label_code), self.strength == value, cx)
                 .on_click(cx.listener(move |page, _, _, cx| {
                     page.strength = value.into();
                     cx.notify();
@@ -951,7 +858,7 @@ impl ScriptPage {
             .into_iter()
             .map(|(label, id_code)| {
                 let tag: String = label.to_string();
-                Self::chip(SharedString::from(format!("script-emo-{id_code}")), label, false, cx).on_click(
+                chip(SharedString::from(format!("script-emo-{id_code}")), label, false, cx).on_click(
                     cx.listener(move |page, _, window, cx| page.insert_emotion(&tag, window, cx)),
                 )
             })
@@ -966,7 +873,7 @@ impl ScriptPage {
             tx_with(cx, "ROLES_WITHOUT_SELECTION_USE_DEFAULT_LINE", &[tx(cx, "VOICE_LIBRARY").as_ref(), tx(cx, "SPEECH").as_ref()]);
         let gap_hint = tx(cx, "PAUSE_BETWEEN_TURNS_SECONDS");
 
-        self.card(cx, Some(tx(cx, "VOICE_FOR_EACH_ROLE")))
+        kit::card(cx, Some(tx(cx, "VOICE_FOR_EACH_ROLE")))
             .child(
                 div()
                     .flex()
@@ -979,7 +886,7 @@ impl ScriptPage {
                             .gap_2()
                             .child(div().text_sm().text_color(muted).child(tx(cx, "READING_LANGUAGE")))
                             .child(
-                                Self::chip("script-pick-tgt".into(), lang_label(&self.tgt, cx), tgt_open, cx).on_click(cx.listener(
+                                chip("script-pick-tgt".into(), lang_label(&self.tgt, cx), tgt_open, cx).on_click(cx.listener(
                                     |page, _, _, cx| {
                                         page.open = if page.open == Some(OpenMenu::TgtLang) { None } else { Some(OpenMenu::TgtLang) };
                                         cx.notify();
@@ -1058,10 +965,41 @@ impl ScriptPage {
             "TYPE_PROPER_NAMES_E_G_USE",
             &[tx(cx, "EPISODE_01").as_ref(), "{name} {lang} {date} {time}", &example_suffix],
         );
-        self.card(cx, None)
+        kit::card(cx, None)
             .child(div().text_xs().text_color(muted).child(tx(cx, "OUTPUT_FILE_NAME")))
             .child(Input::new(&self.out_name_input).small().w_full())
             .child(div().text_xs().text_color(muted).child(name_hint))
+    }
+}
+
+impl kit::SetupPoll for ScriptPage {
+    fn setup_polling_mut(&mut self) -> &mut bool {
+        &mut self.setup_polling
+    }
+
+    fn check_setup(&mut self, cx: &mut Context<Self>) {
+        kit::poll(cx, "/api/setup", |page, answer, cx| {
+            let Ok(s) = answer else { return };
+            let state = s["state"].as_str().unwrap_or_default();
+            let ready = state == "ready";
+            let msg = from_server(
+                cx,
+                s["messageCode"].as_str(),
+                s["messageArgs"].as_array().map(Vec::as_slice),
+                s["message"].as_str().unwrap_or_default(),
+            );
+            page.setup_ready = ready;
+            page.setup_message = if ready {
+                String::new()
+            } else if state == "error" {
+                format!("{} {msg}", tx(cx, "INSTALLATION_ERROR"))
+            } else {
+                msg.to_string()
+            };
+            if ready || state != "installing" {
+                page.setup_polling = false;
+            }
+        });
     }
 }
 

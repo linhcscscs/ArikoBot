@@ -1,21 +1,23 @@
 /* The frame (docs/design/ui-mockup-c.html): rail of parents, the column of the open parent's pages, the top bar, the page.
    All pages are mounted at once and hidden, so switching never loses what was typed. Built from modules/index.js: a later
    regrouping only changes that tree. */
-import { tx } from '../i18n/core.js';
-import { Component, useEffect, useState } from 'react';
-import { useApp, JobsCtx } from '../context.jsx';
+import { tx, fromServer } from '../i18n/core.js';
+import { Component, useEffect, useRef, useState } from 'react';
+import { useApp, JobsCtx } from '../state/AppContext.jsx';
 import { MODULES, features } from '../modules/index.js';
 import { available } from '../lib/features.js';
 import { chooseTheme } from '../lib/theme.js';
 import ChatWindow, { openChat } from '../modules/auto/agent/ChatWindow.jsx';
-import NeedModule from '../modules/system/settings/NeedModule.jsx';
+import NeedModule from './overlays/NeedModule.jsx';
 import GuideLink from '../modules/home/guide/GuideLink.jsx';
-import FirstRun from '../modules/system/settings/FirstRun.jsx';
+import FirstRun from './overlays/FirstRun.jsx';
 import NeedGate from '../components/NeedGate.jsx';
 import Rail from './Rail.jsx';
 import Column from './Column.jsx';
 import TopBar from './TopBar.jsx';
+import NavDrawer from './NavDrawer.jsx';
 import CommandPalette from './CommandPalette.jsx';
+import ToastStack, { useNotifications, pushNotice, markRead, markAllRead, clearNotifications } from '../components/Toast.jsx'; // the bell (in TopBar) reads the same store
 import { keepFocus } from './keepFocus.js';
 import { useJobs } from './JobPill.jsx';
 import { I } from './Icon.jsx';
@@ -58,8 +60,20 @@ export default function Shell({ banner }) {
   const [fold, setFoldState] = useState(() => { try { return localStorage.getItem('vt-side') === 'mini'; } catch { return false; } }); // blocked or full: expanded
   const setFold = on => { setFoldState(on); try { localStorage.setItem('vt-side', on ? 'mini' : ''); } catch { /* blocked or full: choice lives until the page closes */ } };
   const [palette, setPalette] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  /* menu-mode (task U1): folded by choice (vt-side) or a window <= 720px — the Rail and the Column
+     step aside (shell/menu.css) and the one Menu button of the TopBar opens the NavDrawer */
+  const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 720px)').matches);
   useEffect(() => {
-    const key = e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(p => !p); } };
+    const m = matchMedia('(max-width: 720px)'), f = e => setNarrow(e.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  const menuMode = fold || narrow;
+  useEffect(() => { if (!menuMode) setDrawer(false); }, [menuMode]); // widened again or unfolded: the drawer has nothing to do
+  const openPalette = () => { setDrawer(false); setPalette(true); }; // the palette closes the drawer (flows.md §1)
+  useEffect(() => {
+    const key = e => { if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setDrawer(false); setPalette(p => !p); } };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, []);
@@ -71,20 +85,36 @@ export default function Shell({ banner }) {
   const chat = !hidden.includes('agent');
   const jobs = useJobs();
   const history = shown.find(t => t.id === 'history');
+  /* the bell's list (the store lives in components/Toast.jsx): a job that ends adds one row, on every page */
+  const notices = useNotifications();
+  const announced = useRef(new Set());
+  useEffect(() => {
+    const j = jobs.ended;
+    if (!j || announced.current.has(j.id)) return;
+    announced.current.add(j.id);
+    pushNotice(j.status === 'error'
+      ? { tone: 'err', title: tx('NOTIF_JOB_ERR', j.stem || j.id), detail: fromServer(j.errorCode, j.errorArgs, j.error), page: history ? 'history' : '' }
+      : { tone: 'ok', title: tx('NOTIF_JOB_DONE', j.stem || j.id), page: history ? 'history' : '' });
+  }, [jobs.ended, history]);
+  const notifs = { items: notices, running: !!jobs.run, onRead: markRead, onReadAll: markAllRead, onClear: clearNotifications, onNavigate: go };
+  /* every group with its pages, for the drawer (the column of the open group stays in Column.jsx);
+     a parent whose only shown page is a tabOf target has nothing to list — skip its empty heading */
+  const groups = parents.map(m => ({ ...m, pages: kids(m).filter(k => !k.section && shown.some(t => t.id === k.id && !t.tabOf)) })).filter(m => m.pages.length);
   const pages = shown.map(t => ({ id: t.id, name: t.name, group: parents.find(m => m.id === t.module).name, icon: parents.find(m => m.id === t.module).icon, run: () => go(t.id) }));
   const commands = [
     { name: tx('CMD_NEW_VIDEO'), icon: I.film, run: () => go('video') },
     look && { name: tx('CMD_LIGHT_DARK'), icon: look.dark ? I.sun : I.moon, run: look.flip },
     shown.some(t => t.id === 'settings') && { name: tx('CMD_CHOOSE_THEME'), icon: I.image, run: () => { go('settings'); setTimeout(() => document.getElementById('theme')?.scrollIntoView({ block: 'start' })); } },
-    { name: tx('CMD_PAGE_COLUMN'), icon: I.panel, run: () => setFold(!fold) },
+    { name: tx('CMD_PAGE_COLUMN'), icon: I.panel, run: () => menuMode ? setDrawer(d => !d) : setFold(true) },
     chat && { name: tx('CHAT_WITH_AGENT'), icon: I.chat, run: () => openChat() },
   ].filter(Boolean);
 
-  return <JobsCtx.Provider value={jobs}><div className={'app' + (fold ? ' fold' : '')}>
+  return <JobsCtx.Provider value={jobs}><div className={'app' + (fold ? ' fold' : '') + (menuMode ? ' menu-mode' : '')}>
     <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main').focus(); }}>{tx('SKIP_TO_CONTENT')}</a>
     <Rail parents={parents} current={mod.id} go={go} busy={!!jobs.run && history && history.module !== mod.id ? history.module : null} />
-    <Column mod={mod} items={column} current={current.id} go={go} />
-    <TopBar fold={fold} setFold={setFold} mod={mod} current={current} openPalette={() => setPalette(true)} look={look} chat={chat} jobs={jobs} go={go} history={history} />
+    <Column mod={mod} items={column} current={current.id} go={go} openPalette={openPalette} />
+    <TopBar menuMode={menuMode} drawerOpen={drawer} onMenu={() => menuMode ? setDrawer(d => !d) : setFold(true)}
+      mod={mod} current={current} openPalette={openPalette} chat={chat} jobs={jobs} go={go} history={history} notifs={notifs} />
     <main id="main" tabIndex={-1}><div className="wrap">
       <header className="page-head"><h2>{current.name}</h2><p>{current.about}</p>{shown.some(t => t.id === 'guide') && <GuideLink page={current.id} />}</header>
       {banner}
@@ -93,6 +123,9 @@ export default function Shell({ banner }) {
       {shown.filter(t => !t.tabOf).map(({ id, Page, needs }) => <section key={id} id={'pane-' + id} className={'pane' + (id === current.id ? ' on' : '')}><PaneGuard><NeedGate needs={needs}><Page active={id === current.id} /></NeedGate></PaneGuard></section>)}
     </div></main>
     {chat && <ChatWindow />}
+    <NavDrawer open={drawer} onClose={() => setDrawer(false)} onPin={() => { setFold(false); setDrawer(false); }}
+      parents={groups} current={current.id} go={go} openPalette={openPalette} />
+    <ToastStack />
     <CommandPalette open={palette} close={() => setPalette(false)} pages={pages} commands={commands} />
   </div></JobsCtx.Provider>;
 }

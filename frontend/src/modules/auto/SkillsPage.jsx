@@ -1,6 +1,6 @@
 import { tx, named } from '../../i18n/core.js';
 import { useEffect, useRef, useState } from 'react';
-import { useApp } from '../../context.jsx';
+import { useApp } from '../../state/AppContext.jsx';
 import { download } from '../../lib/api.js';
 import { ROLES, MAX, MAX_SKILLS, allSkills, cleanSkills } from '../../lib/skills.js';
 import { Card, Field, Select, Text, Area, SkillSelect, Msg } from '../../components/ui.jsx';

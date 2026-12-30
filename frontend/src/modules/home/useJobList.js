@@ -1,10 +1,8 @@
 /* The job list of the Overview and Jobs pages: the shell's one poll of /api/jobs (shell/JobPill.jsx), read through JobsCtx. */
 import { use, useEffect } from 'react';
-import { JobsCtx } from '../../context.jsx';
+import { JobsCtx } from '../../state/AppContext.jsx';
 
 export const isLive = j => j.status === 'queued' || j.status === 'running';
-/* a job's date and time, the same on the overview and the jobs page, in the language of the app (set on <html lang>) */
-export const when = t => new Date(t).toLocaleString(document.documentElement.lang || 'vi', { dateStyle: 'short', timeStyle: 'short' });
 
 export function useJobList(active) {
   const feed = use(JobsCtx);

@@ -16,7 +16,7 @@ use gpui_component::{
 };
 use serde_json::{json, Map, Value};
 
-use crate::kit::{self, encode, from_server, request, request_post_bytes, tx, tx_with, Method};
+use crate::kit::{self, encode, from_server, request, request_post_bytes, tx, tx_with, Method, SetupPoll};
 
 const MAX_HTML: usize = 2_000_000; // Compose.MaxHtmlChars
 const MAX_NAME: usize = 80;
@@ -331,52 +331,6 @@ pub fn new(window: &mut Window, cx: &mut App) -> AnyView {
 }
 
 impl ComposePage {
-    fn start_setup_poll(&mut self, cx: &mut Context<Self>) {
-        if self.setup_polling {
-            return;
-        }
-        self.setup_polling = true;
-        self.check_setup(cx);
-        cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(Duration::from_secs(3)).await;
-            let keep = this.update(cx, |page, cx| {
-                if !page.setup_polling {
-                    return false;
-                }
-                page.check_setup(cx);
-                true
-            });
-            if !matches!(keep, Ok(true)) {
-                break;
-            }
-        })
-        .detach();
-    }
-
-    fn check_setup(&mut self, cx: &mut Context<Self>) {
-        kit::poll(cx, "/api/setup", |page, answer, cx| {
-            let Ok(s) = answer else { return };
-            let state = s["state"].as_str().unwrap_or_default();
-            let ready = state == "ready";
-            let msg = from_server(
-                cx,
-                s["messageCode"].as_str(),
-                s["messageArgs"].as_array().map(Vec::as_slice),
-                s["message"].as_str().unwrap_or_default(),
-            );
-            page.setup_ready = ready;
-            page.setup_message = if ready {
-                String::new()
-            } else if state == "error" {
-                format!("{} {msg}", tx(cx, "INSTALLATION_ERROR"))
-            } else {
-                msg.to_string()
-            };
-            if ready || state != "installing" {
-                page.setup_polling = false;
-            }
-        });
-    }
 
     fn load_meta(&mut self, cx: &mut Context<Self>) {
         if self.loading_meta {
@@ -1014,6 +968,37 @@ impl Render for ComposePage {
         let render = self.render_card(cx);
         let files = self.files_card(cx);
         div().flex().flex_col().gap_4().pb_6().children(setup_banner).child(source).child(data).child(settings).child(render).child(files)
+    }
+}
+
+impl kit::SetupPoll for ComposePage {
+    fn setup_polling_mut(&mut self) -> &mut bool {
+        &mut self.setup_polling
+    }
+
+    fn check_setup(&mut self, cx: &mut Context<Self>) {
+        kit::poll(cx, "/api/setup", |page, answer, cx| {
+            let Ok(s) = answer else { return };
+            let state = s["state"].as_str().unwrap_or_default();
+            let ready = state == "ready";
+            let msg = from_server(
+                cx,
+                s["messageCode"].as_str(),
+                s["messageArgs"].as_array().map(Vec::as_slice),
+                s["message"].as_str().unwrap_or_default(),
+            );
+            page.setup_ready = ready;
+            page.setup_message = if ready {
+                String::new()
+            } else if state == "error" {
+                format!("{} {msg}", tx(cx, "INSTALLATION_ERROR"))
+            } else {
+                msg.to_string()
+            };
+            if ready || state != "installing" {
+                page.setup_polling = false;
+            }
+        });
     }
 }
 

@@ -1,16 +1,20 @@
-//! Native capture for the two live pages (docs/specs/gpui-18.md §1), kept out of `media.rs` and
-//! `recorder.rs` so those files stay untouched: base64 (no crate for it), the sentence segmenter
-//! ported from `frontend/src/lib/utterance.js`, a cpal sound source that works for both the
-//! microphone and the speakers (loopback = `build_input_stream` on an OUTPUT device with its output
-//! config — cpal turns on `AUDCLNT_STREAMFLAGS_LOOPBACK` itself), the SAPI5 reader that speaks the
-//! translations, and a BitBlt grab of the whole desktop for the screen page.
+//! Native capture for the two live pages (docs/specs/gpui-18.md §1, docs/specs/capture-plan.md §1 & §5),
+//! kept out of `media.rs` and `recorder.rs` so those files stay untouched: base64 (no crate for it),
+//! the sentence segmenter ported from `frontend/src/lib/utterance.js`, a cpal sound source that works
+//! for both the microphone and the speakers (loopback = `build_input_stream` on an OUTPUT device with
+//! its output config — cpal turns on `AUDCLNT_STREAMFLAGS_LOOPBACK` itself), the SAPI5 reader that
+//! speaks the translations, and a WGC desktop grab via `capture.exe serve` (replacing GDI BitBlt).
 //! Nothing on the non-Windows side beyond the sound source: everything else answers with a plain error.
+use std::io::{BufRead, BufReader, BufWriter, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, Sender};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use serde_json::{json, Value};
 
 pub use crate::recorder::mono_mix;
 
@@ -331,67 +335,192 @@ fn speaker_thread(rx: Receiver<SayCmd>, _speaking: Arc<AtomicBool>, last_error: 
     while let Ok(SayCmd::Say(_)) = rx.recv() {}
 }
 
-/// The primary monitor as BGRA bytes (top-down rows), at physical pixels whatever the DPI (`HORZRES`/`VERTRES`
-/// are its size and the copy starts at its corner; a second monitor is not captured):
-/// `CreateDCW("DISPLAY")` + `BitBlt` + `GetDIBits` (spec §1.3 — one grab serves every region in a tick).
+/// Decodes standard RFC 4648 base64 (with `=` padding, ignoring ASCII whitespace).
+pub fn b64_decode(input: &str) -> Result<Vec<u8>, String> {
+    let val = |b: u8| -> Option<u8> {
+        match b {
+            b'A'..=b'Z' => Some(b - b'A'),
+            b'a'..=b'z' => Some(b - b'a' + 26),
+            b'0'..=b'9' => Some(b - b'0' + 52),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    };
+    let clean: Vec<u8> = input.bytes().filter(|b| !b.is_ascii_whitespace()).collect();
+    if clean.len() % 4 != 0 {
+        return Err("invalid base64 length".into());
+    }
+    let mut out = Vec::with_capacity(clean.len() / 4 * 3);
+    for chunk in clean.chunks_exact(4) {
+        let a = val(chunk[0]).ok_or("invalid base64 char")?;
+        let b = val(chunk[1]).ok_or("invalid base64 char")?;
+        out.push((a << 2) | (b >> 4));
+        if chunk[2] != b'=' {
+            let c = val(chunk[2]).ok_or("invalid base64 char")?;
+            out.push((b << 4) | (c >> 2));
+            if chunk[3] != b'=' {
+                let d = val(chunk[3]).ok_or("invalid base64 char")?;
+                out.push((c << 6) | d);
+            }
+        } else if chunk[3] != b'=' {
+            return Err("invalid base64 padding".into());
+        }
+    }
+    Ok(out)
+}
+
+/// Swaps R and B in-place so RGBA pixels become BGRA (what gpui's RenderImage expects).
+pub fn rgba_to_bgra(pixels: &mut [u8]) {
+    for px in pixels.chunks_exact_mut(4) {
+        px.swap(0, 2);
+    }
+}
+
+/// Locates `capture.exe` from `VT_CAPTURE_EXE`, beside the running binary, or in the local Rust build output.
+pub fn resolve_capture_exe() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(env_path) = std::env::var("VT_CAPTURE_EXE")
+        && !env_path.trim().is_empty()
+    {
+        candidates.push(PathBuf::from(env_path.trim()));
+    }
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        candidates.push(dir.join("capture.exe"));
+        if let Some(parent) = dir.parent() {
+            candidates.push(parent.join("capture.exe"));
+        }
+    }
+    for rel in [
+        "capture.exe",
+        "rust/target/release/capture.exe",
+        "rust/target/debug/capture.exe",
+        "../rust/target/release/capture.exe",
+        "../rust/target/debug/capture.exe",
+    ] {
+        candidates.push(PathBuf::from(rel));
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+/// Parses one JSON-line `thumbnail` reply from `capture.exe serve` into a top-down BGRA pixel buffer.
+pub fn parse_thumbnail_response(line: &str) -> Result<(u32, u32, Vec<u8>), String> {
+    let v: Value = serde_json::from_str(line).map_err(|_| "COULD_NOT_SHARE_THE_SCREEN".to_string())?;
+    if v["ok"].as_bool() != Some(true) {
+        return Err("COULD_NOT_SHARE_THE_SCREEN".into());
+    }
+    let encoded = v["data"]["base64"].as_str().ok_or("COULD_NOT_SHARE_THE_SCREEN")?;
+    let bytes = b64_decode(encoded).map_err(|_| "COULD_NOT_SHARE_THE_SCREEN".to_string())?;
+    let img = image::load_from_memory(&bytes)
+        .map_err(|_| "COULD_NOT_SHARE_THE_SCREEN".to_string())?
+        .to_rgba8();
+    let (w, h) = img.dimensions();
+    let mut bgra = img.into_raw();
+    rgba_to_bgra(&mut bgra);
+    Ok((w, h, bgra))
+}
+
+/// Persistent `capture.exe serve` JSON-line worker for fast WGC frame grabs without GDI BitBlt.
+struct CaptureDaemon {
+    child: Child,
+    stdin: BufWriter<ChildStdin>,
+    stdout: BufReader<ChildStdout>,
+    next_id: u64,
+}
+
+impl CaptureDaemon {
+    fn spawn(exe: &Path) -> Result<Self, String> {
+        let mut cmd = build_capture_command(exe);
+        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        let mut child = cmd.spawn().map_err(|_| "COULD_NOT_SHARE_THE_SCREEN".to_string())?;
+        let stdin = child.stdin.take().ok_or("COULD_NOT_SHARE_THE_SCREEN")?;
+        let stdout = child.stdout.take().ok_or("COULD_NOT_SHARE_THE_SCREEN")?;
+        Ok(Self {
+            child,
+            stdin: BufWriter::new(stdin),
+            stdout: BufReader::new(stdout),
+            next_id: 1,
+        })
+    }
+
+    fn grab_monitor(&mut self, index: usize, max_width: u32) -> Result<(u32, u32, Vec<u8>), String> {
+        let id = self.next_id;
+        self.next_id = self.next_id.wrapping_add(1).max(1);
+        let req = json!({
+            "id": id,
+            "cmd": "thumbnail",
+            "target": { "kind": "monitor", "index": index },
+            "maxWidth": max_width,
+        });
+        writeln!(self.stdin, "{req}").map_err(|_| "COULD_NOT_SHARE_THE_SCREEN".to_string())?;
+        self.stdin.flush().map_err(|_| "COULD_NOT_SHARE_THE_SCREEN".to_string())?;
+        let mut line = String::new();
+        let n = self.stdout.read_line(&mut line).map_err(|_| "COULD_NOT_SHARE_THE_SCREEN".to_string())?;
+        if n == 0 {
+            return Err("COULD_NOT_SHARE_THE_SCREEN".into());
+        }
+        parse_thumbnail_response(line.trim())
+    }
+}
+
+impl Drop for CaptureDaemon {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn build_capture_command(exe: &Path) -> Command {
+    let ext = exe.extension().and_then(|s| s.to_str()).unwrap_or_default();
+    if ext.eq_ignore_ascii_case("cmd") || ext.eq_ignore_ascii_case("bat") {
+        let mut c = Command::new("cmd.exe");
+        c.args(["/d", "/c"]).arg(exe).arg("serve");
+        c
+    } else {
+        let mut c = Command::new(exe);
+        c.arg("serve");
+        c
+    }
+}
+
+static WGC_DAEMON: OnceLock<Mutex<Option<CaptureDaemon>>> = OnceLock::new();
+
+/// Stops the persistent `capture.exe serve` worker when live screen sharing ends.
+pub fn stop_capture_daemon() {
+    if let Some(slot) = WGC_DAEMON.get() {
+        let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
+        *guard = None;
+    }
+}
+
+/// The primary monitor as BGRA bytes (top-down rows) captured via Windows Graphics Capture (`capture.exe serve`).
+/// Replaces the legacy GDI `BitBlt` grab so DirectX/Vulkan/GPU windows and HiDPI/HDR monitors capture cleanly.
 /// The bytes stay BGRA: that is what gpui draws, and the JPEG path swaps R and B while copying.
 pub fn grab_desktop() -> Result<(u32, u32, Vec<u8>), String> {
     #[cfg(windows)]
     {
-        use windows::Win32::Graphics::Gdi::{
-            BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateDCW, DIB_RGB_COLORS,
-            DeleteDC, DeleteObject, GetDeviceCaps, GetDIBits, HORZRES, SRCCOPY, SelectObject, VERTRES,
-        };
-        use windows::core::PCWSTR;
-        let name: Vec<u16> = "DISPLAY".encode_utf16().chain(std::iter::once(0)).collect();
-        unsafe {
-            let screen = CreateDCW(PCWSTR(name.as_ptr()), PCWSTR::null(), PCWSTR::null(), None);
-            if screen.is_invalid() {
-                return Err("COULD_NOT_SHARE_THE_SCREEN".into());
+        let exe = resolve_capture_exe().ok_or_else(|| "COULD_NOT_SHARE_THE_SCREEN".to_string())?;
+        let slot = WGC_DAEMON.get_or_init(|| Mutex::new(None));
+        let mut guard = slot.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(daemon) = guard.as_mut() {
+            if let Ok(frame) = daemon.grab_monitor(0, 1600) {
+                return Ok(frame);
             }
-            let (w, h) = (GetDeviceCaps(Some(screen), HORZRES), GetDeviceCaps(Some(screen), VERTRES));
-            let mem = CreateCompatibleDC(Some(screen));
-            let bmp = CreateCompatibleBitmap(screen, w, h);
-            let old = SelectObject(mem, bmp.into());
-            let ok = !mem.is_invalid()
-                && !bmp.is_invalid()
-                && w > 0
-                && h > 0
-                && BitBlt(mem, 0, 0, w, h, Some(screen), 0, 0, SRCCOPY).is_ok();
-            let mut info = BITMAPINFO {
-                bmiHeader: BITMAPINFOHEADER {
-                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-                    biWidth: w,
-                    biHeight: -h, // negative asks GetDIBits for top-down rows
-                    biPlanes: 1,
-                    biBitCount: 32,
-                    biCompression: BI_RGB.0,
-                    ..Default::default()
-                },
-                ..Default::default()
-            };
-            let mut pixels = vec![0u8; (w.max(0) as usize) * (h.max(0) as usize) * 4];
-            let got = ok
-                && GetDIBits(
-                    mem,
-                    bmp,
-                    0,
-                    h as u32,
-                    Some(pixels.as_mut_ptr() as *mut core::ffi::c_void),
-                    &mut info,
-                    DIB_RGB_COLORS,
-                ) == h;
-            SelectObject(mem, old); // the bitmap must be out of the DC before it can be deleted
-            let _ = DeleteObject(bmp.into());
-            let _ = DeleteDC(mem);
-            let _ = DeleteDC(screen);
-            if !got {
-                return Err("COULD_NOT_SHARE_THE_SCREEN".into());
-            }
-            // GDI leaves the fourth byte undefined (often 0), which gpui would draw as see-through
-            pixels.chunks_exact_mut(4).for_each(|p| p[3] = 255);
-            Ok((w as u32, h as u32, pixels))
+            // daemon exited or pipe broke: drop and try a fresh instance once
+            *guard = None;
         }
+        let mut fresh = CaptureDaemon::spawn(&exe)?;
+        let frame = fresh.grab_monitor(0, 1600)?;
+        *guard = Some(fresh);
+        Ok(frame)
     }
     #[cfg(not(windows))]
     {
@@ -506,5 +635,55 @@ mod tests {
         assert_eq!(i16::from_le_bytes(pcm16(&[-4.0])[..2].try_into().unwrap()), -32767);
         let n = 100;
         assert_eq!(pcm16(&vec![0.1f32; n]).len(), 2 * n);
+    }
+
+    #[test]
+    fn base64_decode_roundtrips_and_rejects_bad_input() {
+        for n in 0..64 {
+            let data: Vec<u8> = (0..n).map(|i| (i * 7 + 3) as u8).collect();
+            let enc = b64(&data);
+            assert_eq!(b64_decode(&enc).unwrap(), data);
+        }
+        assert!(b64_decode("abc").is_err(), "bad length");
+        assert!(b64_decode("a=aa").is_err(), "bad padding");
+        assert!(b64_decode("!!!!").is_err(), "bad chars");
+    }
+
+    #[test]
+    fn rgba_to_bgra_swaps_red_and_blue_channels() {
+        let mut px = vec![10, 20, 30, 255, 100, 150, 200, 128];
+        rgba_to_bgra(&mut px);
+        assert_eq!(px, vec![30, 20, 10, 255, 200, 150, 100, 128]);
+    }
+
+    #[test]
+    fn parse_thumbnail_response_decodes_png_to_bgra() {
+        let img = image::RgbaImage::from_fn(2, 1, |x, _| {
+            if x == 0 {
+                image::Rgba([0x11, 0x22, 0x33, 0xff])
+            } else {
+                image::Rgba([0xaa, 0xbb, 0xcc, 0xee])
+            }
+        });
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgba8(img)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let line = json!({
+            "id": 1,
+            "ok": true,
+            "data": { "mime": "image/png", "base64": b64(&png), "width": 2, "height": 1 }
+        })
+        .to_string();
+        let (w, h, bgra) = parse_thumbnail_response(&line).expect("decode WGC thumbnail");
+        assert_eq!((w, h), (2, 1));
+        assert_eq!(bgra, vec![0x33, 0x22, 0x11, 0xff, 0xcc, 0xbb, 0xaa, 0xee]);
+    }
+
+    #[test]
+    fn parse_thumbnail_response_reports_daemon_errors() {
+        assert!(parse_thumbnail_response(r#"{"id":1,"ok":false,"code":"CAPTURE_THUMBNAIL_FAILED","error":"fail"}"#).is_err());
+        assert!(parse_thumbnail_response("not json").is_err());
+        assert!(parse_thumbnail_response(r#"{"id":1,"ok":true,"data":{}}"#).is_err());
     }
 }

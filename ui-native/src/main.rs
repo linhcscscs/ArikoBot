@@ -5,6 +5,7 @@
 mod capture;
 mod kit;
 mod media;
+mod menu;
 mod need;
 mod pages;
 mod recorder;
@@ -89,8 +90,6 @@ impl Shell {
         });
     }
 }
-
-mod menu;
 
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

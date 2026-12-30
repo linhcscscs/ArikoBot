@@ -2,7 +2,7 @@
    adjusts and ticks them, then the server cuts them with ffmpeg as a job of its own. */
 import { tx, named } from '../../i18n/core.js';
 import { useEffect, useRef, useState } from 'react';
-import { useApp } from '../../context.jsx';
+import { useApp } from '../../state/AppContext.jsx';
 import { api } from '../../lib/api.js';
 import { subFields } from '../../lib/videoJob.js';
 import { clock } from '../../lib/highlights.js';

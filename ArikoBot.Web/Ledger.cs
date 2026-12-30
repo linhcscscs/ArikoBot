@@ -47,7 +47,7 @@ public class Ledger(JobRunner runner)
         lock (Gate)
         {
             var store = Store;
-            if (c.Id == "") { c = c with { Id = Guid.NewGuid().ToString("N")[..12] }; if (store.List<LedgerEntry>("ledger").Count >= MaxEntries) throw new ArgumentException("Sổ đã đầy.").With("LEDGER_FULL"); }
+            if (c.Id == "") { c = c with { Id = Guid.NewGuid().ToString("N")[..12] }; if (store.Count("ledger") >= MaxEntries) throw new ArgumentException("Sổ đã đầy.").With("LEDGER_FULL"); }
             else Stamp.Check(e.Seen, store.Get<LedgerEntry>("ledger", c.Id) ?? throw new KeyNotFoundException("Không thấy khoản này.").With("LEDGER_ENTRY_NOT_FOUND"));
             store.Put("ledger", c.Id, c);
             return Stamped(c);

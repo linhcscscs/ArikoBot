@@ -3,14 +3,15 @@ plus release.json (version and a content hash per module) that the updater compa
 A module whose hash is the same as in the release.json already in <out> keeps its parts: it is not packed again.
    make_payload.py <stage> <out> <version>
    app = server and our Python code, ui = web interface, runtime = Python and libraries,
+   rust = Rust core (vtcore.dll + THIRD-PARTY-RUST.txt),
    desktop = own window (optional), gpu = NVIDIA libraries (optional), voice = voice changer (optional),
-   native = the experimental Rust window (optional)"""
+   capture = Windows Graphics Capture & screen recorder (optional), native = the Rust GPUI window (optional)"""
 import hashlib, json, sys, zipfile
 from pathlib import Path
 
 PART = 90 * 1024 * 1024
-MODULES = ("app", "ui", "runtime", "desktop", "gpu", "voice", "native")
-OPTIONAL = ("desktop", "gpu", "voice", "native")  # every other module is one all installs need, including ones added later
+MODULES = ("app", "ui", "runtime", "rust", "desktop", "gpu", "voice", "capture", "native")
+OPTIONAL = ("desktop", "gpu", "voice", "capture", "native")  # every other module is one all installs need, including ones added later
 SITE = "python-rt/Lib/site-packages/"
 
 
@@ -18,8 +19,12 @@ def module_of(rel):
     """rel: path inside the stage, with "/"; folders end with "/"."""
     if rel.startswith("wwwroot/"):
         return "ui"
+    if rel in ("vtcore.dll", "THIRD-PARTY-RUST.txt"):
+        return "rust"
     if rel == "voice.exe":
         return "voice"
+    if rel == "capture.exe":
+        return "capture"
     if rel == "ui-native.exe":
         return "native"
     if rel.startswith("desktop-app/"):

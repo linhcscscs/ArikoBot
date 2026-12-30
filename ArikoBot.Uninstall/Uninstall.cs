@@ -111,7 +111,7 @@ static class Uninstall
         // The kernel reports the real path: through a junction or subst drive the folder as typed never matched
         var ours = new List<string>();
         foreach (var d in new[] { dir, FinalPath(dir) })
-            foreach (var p in new[] { "VideoTranslator.exe", "Uninstall.exe", "voice.exe", "ui-native.exe", @"desktop-app\", @"python-rt\", @".venv\", @"data\env\", @"data\tools\" })
+            foreach (var p in new[] { "VideoTranslator.exe", "Uninstall.exe", "voice.exe", "capture.exe", "ui-native.exe", @"desktop-app\", @"python-rt\", @".venv\", @"data\env\", @"data\tools\" })
                 ours.Add(d.TrimEnd('\\') + "\\" + p);
         foreach (var p in Process.GetProcesses())
             try

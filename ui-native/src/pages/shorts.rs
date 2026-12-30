@@ -15,8 +15,8 @@ use gpui_component::{
 use serde_json::{json, Value};
 
 use super::comic::{parse_common, Common};
-use super::crawl::{job_error_text, job_step_summary};
-use crate::kit::{self, encode, file_label, request, text, tx, tx_with, Method};
+use super::crawl::job_step_summary;
+use crate::kit::{self, chip, encode, file_label, job_error_text, request, text, tx, tx_with, Method};
 
 const LENGTHS: [(&str, &str); 3] = [("15-30", "15–30"), ("30-60", "30–60"), ("60-90", "60–90")];
 const FRAMES: [(&str, &str); 3] = [("", "SHORTS_FRAME_KEEP"), ("crop", "SHORTS_FRAME_CROP"), ("blur", "SHORTS_FRAME_BLUR")];
@@ -151,26 +151,6 @@ pub fn new(window: &mut Window, cx: &mut App) -> AnyView {
         }
     })
     .into()
-}
-
-fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-    let theme = cx.theme();
-    div()
-        .id(id)
-        .px_3()
-        .py_1()
-        .rounded_md()
-        .border_1()
-        .border_color(if on { theme.primary } else { theme.border })
-        .cursor_pointer()
-        .text_sm()
-        .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-        .child(label)
-}
-
-fn card(cx: &App) -> gpui::Div {
-    let theme = cx.theme();
-    div().flex().flex_col().gap_2().p_3().rounded_md().bg(theme.secondary).border_1().border_color(theme.border)
 }
 
 fn label(t: SharedString, cx: &App) -> gpui::Div {
@@ -395,7 +375,7 @@ impl ShortsPage {
             })
             .collect();
         let no_video = found["sources"].as_array().is_none_or(|s| s.is_empty());
-        card(cx)
+        kit::card(cx, None)
             .when(no_video, |d| d.child(div().text_xs().text_color(muted).child(tx(cx, "SHORTS_NO_VIDEO"))))
             .child(div().flex().gap_3().text_xs().text_color(muted).child(div().w(px(20.))).child(div().w(px(150.)).child(tx(cx, "START"))).child(div().w(px(150.)).child(tx(cx, "END"))))
             .children(rows)
@@ -452,7 +432,7 @@ impl ShortsPage {
                 .children(err.map(|e| div().text_sm().text_color(danger).child(e)))
                 .child(div().flex().flex_wrap().gap_2().children(files))
         });
-        card(cx)
+        kit::card(cx, None)
             .child(label(tx(cx, "SHORTS_FRAME"), cx))
             .child(div().flex().flex_wrap().gap_2().children(frames))
             .when(sources.len() > 1, |d| d.child(label(tx(cx, "SHORTS_SOURCE"), cx)).child(div().flex().flex_wrap().gap_2().children(source_chips)))
@@ -496,7 +476,7 @@ impl Render for ShortsPage {
         let (muted, danger) = (cx.theme().muted_foreground, cx.theme().danger);
         let ready = ready(self.jobs.as_deref().unwrap_or_default());
         if self.jobs.is_some() && ready.is_empty() {
-            return div().child(card(cx).child(div().text_sm().text_color(muted).child(tx(cx, "SHORTS_NEED_JOB"))));
+            return div().child(kit::card(cx, None).child(div().text_sm().text_color(muted).child(tx(cx, "SHORTS_NEED_JOB"))));
         }
         let chosen = self.chosen();
         let jobs: Vec<_> = ready
@@ -515,7 +495,7 @@ impl Render for ShortsPage {
                 cx.notify();
             })))
             .collect();
-        let top = card(cx)
+        let top = kit::card(cx, None)
             .child(div().text_sm().text_color(muted).child(tx(cx, "SHORTS_ABOUT")))
             .child(label(tx(cx, "SHORTS_FINISHED_JOB"), cx))
             .child(div().flex().flex_wrap().gap_2().children(jobs))

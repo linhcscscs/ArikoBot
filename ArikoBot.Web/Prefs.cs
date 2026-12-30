@@ -15,11 +15,11 @@ public record PrefsReply(Dictionary<string, string> Values, Dictionary<string, s
 public record AiAccount(string Id, string? Name, string? Refine, string? Rurl, string? Rmodel);
 
 /// <summary>DataDir/prefs.json: what the user chose in the interface; the keys are stored encrypted.</summary>
-public class PrefStore(JobRunner runner, IDataProtectionProvider dp)
+public sealed class PrefStore(JobRunner runner, IDataProtectionProvider dp)
 {
-    readonly Lock gate = new();
+    readonly Lock _gate = new();
     static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    readonly IDataProtector protector = dp.CreateProtector("VideoTranslator.Prefs");
+    readonly IDataProtector _protector = dp.CreateProtector("VideoTranslator.Prefs");
     string Store => Path.Combine(runner.DataDir, "prefs.json");
 
     /// <summary>strict: a file that cannot be opened (another program holds it) throws IOException instead of reading as an empty store.
@@ -122,21 +122,21 @@ public class PrefStore(JobRunner runner, IDataProtectionProvider dp)
     }
 
     /// <summary>DELETE /api/prefs/notice: the page showed the notice. The kept file stays.</summary>
-    public void Shown() { lock (gate) File.Delete(DamageNote); }
+    public void Shown() { lock (_gate) File.Delete(DamageNote); }
 
     /// <summary>A value or key that is null (a hand edit, a sync conflict) is read as not there: every reader takes them as text.</summary>
     static Prefs Clean(Prefs p) => new(p.Values?.Where(v => v.Value is not null).ToDictionary(), p.Keys?.Where(k => k.Value is not null).ToDictionary());
 
     string Open(string secret)
     {
-        try { return protector.Unprotect(secret); }
+        try { return _protector.Unprotect(secret); }
         catch (CryptographicException) { return ""; } // copied from another machine or user: type it again
     }
 
     /// <summary>With the keys readable.</summary>
     public Prefs Read(bool strict = false)
     {
-        lock (gate)
+        lock (_gate)
         {
             var p = Load(strict);
             return new(p.Values ?? [], (p.Keys ?? []).ToDictionary(k => k.Key, k => Open(k.Value)));
@@ -144,7 +144,7 @@ public class PrefStore(JobRunner runner, IDataProtectionProvider dp)
     }
 
     /// <summary>Without the keys: nothing is decrypted.</summary>
-    public Dictionary<string, string> Values() { lock (gate) return Load().Values ?? []; }
+    public Dictionary<string, string> Values() { lock (_gate) return Load().Values ?? []; }
 
     /// <summary>What a page sees in place of a saved key; sent back, it means "the saved one".</summary>
     public const string Mask = "********";
@@ -154,7 +154,7 @@ public class PrefStore(JobRunner runner, IDataProtectionProvider dp)
     {
         FirstAccount();
         var p = Read(strict: true); // read as empty, the page would hand its own older copy over (lib/prefs.js loadPrefs)
-        lock (gate) return new(p.Values!, p.Keys!.Where(k => k.Value != "").ToDictionary(k => k.Key, _ => Mask), Notice());
+        lock (_gate) return new(p.Values!, p.Keys!.Where(k => k.Value != "").ToDictionary(k => k.Key, _ => Mask), Notice());
     }
 
     /// <summary>The key a request uses: one typed in the request as is; the mask or none means the one saved for
@@ -206,7 +206,7 @@ public class PrefStore(JobRunner runner, IDataProtectionProvider dp)
     /// left as it is, the page marks the account in use (lib/accounts.js adopt).</summary>
     void FirstAccount()
     {
-        lock (gate)
+        lock (_gate)
         {
             var p = Load(); // an unreadable store gives no settings, so nothing is written
             if (p.Values is not { } values || values.ContainsKey(Accounts) || Settings(values) is not JsonObject s) return;
@@ -231,7 +231,7 @@ public class PrefStore(JobRunner runner, IDataProtectionProvider dp)
     /// fit (MaxKeys) and was left out; the rest is saved.</summary>
     public bool Merge(Prefs change, bool server = false)
     {
-        lock (gate)
+        lock (_gate)
         {
             var p = Load(strict: true, saving: true); // an unreadable store is never saved as an empty one: this throws
             Dictionary<string, string> values = p.Values ?? [], keys = p.Keys ?? [];
@@ -257,7 +257,7 @@ public class PrefStore(JobRunner runner, IDataProtectionProvider dp)
                     // a replaced account key takes its lent copies along: an old copy left in a provider|url slot would look like a typed key
                     // and be handed to the next account picked there (see below)
                     if (slot.StartsWith("acct:")) Drop(slot);
-                    keys[slot] = protector.Protect(key);
+                    keys[slot] = _protector.Protect(key);
                 }
             // a key is only ever sent to the provider and address it was given for: an account moved to another one loses it, unless
             // this same request gives it a new key (the page clears it too, but a page is not where this can be enforced). An account

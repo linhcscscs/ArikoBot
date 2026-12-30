@@ -16,40 +16,15 @@ if (packaged && b.Configuration["urls"] is null) b.WebHost.UseUrls("http://127.0
 b.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 
 b.Services.AddControllers();
-b.Services.AddSingleton<JobRunner>();
-b.Services.AddSingleton<Downloader>();
-b.Services.AddSingleton<SetupService>();
-b.Services.AddHostedService(sp => sp.GetRequiredService<SetupService>());
-b.Services.AddDataProtection();
-b.Services.AddSingleton<Updater>();
-b.Services.AddHostedService(sp => sp.GetRequiredService<Updater>());
-b.Services.AddSingleton<Crawler>();
-b.Services.AddSingleton<Agent>();
-b.Services.AddSingleton<PrefStore>();
-b.Services.AddSingleton<ScreenTranslator>();
-b.Services.AddSingleton<VoiceTranslator>();
-b.Services.AddSingleton<Portal>();
-b.Services.AddHostedService(sp => sp.GetRequiredService<Portal>());
-b.Services.AddSingleton<BackupFiles>();
-b.Services.AddSingleton<Bots>();
-b.Services.AddHostedService(sp => sp.GetRequiredService<Bots>());
-b.Services.AddSingleton<Watcher>();
-b.Services.AddHostedService(sp => sp.GetRequiredService<Watcher>());
-b.Services.AddSingleton<Channels>();
-b.Services.AddHostedService(sp => sp.GetRequiredService<Channels>());
-b.Services.AddSingleton<SocialStore>();
-b.Services.AddSingleton<SocialSessions>();
-b.Services.AddHostedService(sp => sp.GetRequiredService<SocialSessions>());
-b.Services.AddSingleton<SocialApi>();
-b.Services.AddSingleton<SocialScheduler>();
-b.Services.AddSingleton<VoiceEngine>();
-b.Services.AddHostedService(sp => sp.GetRequiredService<VoiceEngine>());
-b.Services.AddSingleton<FlowEngine>();
-b.Services.AddHostedService(sp => sp.GetRequiredService<FlowEngine>());
-b.Services.AddHostedService(sp => sp.GetRequiredService<SocialScheduler>());
-b.Services.AddSingleton<SocialStats>();
-b.Services.AddSingleton<FontStore>();
-b.Services.AddHostedService(sp => sp.GetRequiredService<SocialStats>());
+b.Services
+    .AddCoreServices()
+    .AddJobsServices()
+    .AddAutomationServices()
+    .AddBotsServices()   // Telegram & Discord bots, command log (Features/Bots)
+    .AddSocialServices() // the store, sessions, APIs, scheduler, stats, OAuth sign-in and the Post page's rules (Features/Social)
+    .AddExcelServices()  // the import/export path and the ledger/products books it writes (Features/Excel)
+    .AddFlowsServices()  // workflow engine, webhook controller (Features/Flows)
+    .AddCaptureServices(); // local screen & window capture daemon (Features/Capture)
 // uploads carry [DisableRequestSizeLimit] themselves; every other body keeps Kestrel's limit
 b.Services.Configure<FormOptions>(o => o.MultipartBodyLengthLimit = long.MaxValue);
 // .NET's default stops the whole app when one background service throws: a scheduler that fails must not take the rest with it
@@ -65,7 +40,8 @@ if (await OneServer.Take(runner.DataDir) is not { } held)
     var where = other is { Length: > 0 } ? other : runner.DataDir;
     Console.Error.WriteLine("AGENT_WORKFLOW_ALREADY_RUNNING_SAME_DATA: " + $"Ariko Bot đang chạy với thư mục dữ liệu này ({where}). Không mở máy chủ thứ hai để bài hẹn giờ không bị đăng hai lần.");
     if (packaged && b.Configuration["VideoTranslator:NoBrowser"] is null && other != "")
-        try { Process.Start(new ProcessStartInfo(other) { UseShellExecute = true }); } catch { /* headless box: the message above says it */ }
+        try { Process.Start(new ProcessStartInfo(other) { UseShellExecute = true }); }
+        catch (Exception e) { Console.Error.WriteLine("browser: cannot open the running app's page: " + e.Message); } // headless box: the message above says it
     Environment.ExitCode = OneServer.AlreadyRunning;
     return;
 }
@@ -82,7 +58,8 @@ app.MapControllers();
 if (packaged && b.Configuration["VideoTranslator:NoBrowser"] is null)
     app.Lifetime.ApplicationStarted.Register(() =>
     {
-        try { Process.Start(new ProcessStartInfo(app.Urls.First()) { UseShellExecute = true }); } catch { /* headless box: ignore */ }
+        try { Process.Start(new ProcessStartInfo(app.Urls.First()) { UseShellExecute = true }); }
+        catch (Exception e) { Console.Error.WriteLine("browser: cannot open the app's page: " + e.Message); } // headless box: no shell to open it
     });
 try { app.Run(); }
 catch (IOException e) when (packaged && b.Configuration["VideoTranslator:NoBrowser"] is null) // started by hand: there is no console to read
@@ -93,59 +70,3 @@ GC.KeepAlive(held); // the lock lasts as long as the server
 
 [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
 static extern int MessageBoxW(nint owner, string text, string caption, uint type);
-
-/// <summary>
-/// The data folder's server.lock, open for writing by one process only for its whole life. Windows closes it when the process ends,
-/// a crash included, so a stale file never blocks the next start. Others may read it: it holds the running server's address.
-/// </summary>
-static class OneServer
-{
-    public const int AlreadyRunning = 3; // exit code of a second server
-
-    static string File(string dataDir) => Path.Combine(dataDir, "server.lock");
-
-    /// <summary>Null while another process holds it; a server that is still closing gets a few seconds to let go.</summary>
-    public static async Task<FileStream?> Take(string dataDir)
-    {
-        Directory.CreateDirectory(dataDir);
-        for (var end = DateTime.UtcNow.AddSeconds(10); ; await Task.Delay(250))
-        {
-            try { return new FileStream(File(dataDir), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read); }
-            catch (IOException e) when ((e.HResult & 0xFFFF) is 32 or 33) // sharing or lock violation: another server has it
-            {
-                if (DateTime.UtcNow > end || await Answers(Other(dataDir))) return null;
-            }
-        }
-    }
-
-    static async Task<bool> Answers(string url)
-    {
-        if (url == "") return false;
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
-        try { return (await http.GetStringAsync(url.TrimEnd('/') + "/api/config")).Contains("\"dataDir\""); }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UriFormatException) { return false; }
-    }
-
-    /// <summary>The address of the server that holds the lock, "" when it has not written one.</summary>
-    public static string Other(string dataDir)
-    {
-        try
-        {
-            using var r = new FileStream(File(dataDir), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            var text = new StreamReader(r).ReadToEnd().Trim();
-            // the second start opens it in the browser (shell): a synced or shared data folder must not make that run a program
-            return Uri.TryCreate(text, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" && u.IsLoopback
-                && text.Equals(u.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase) ? text : "";
-        }
-        catch (IOException) { return ""; }
-    }
-
-    /// <summary>A server bound to every address is reached on this machine by 127.0.0.1.</summary>
-    public static void Name(FileStream held, string url)
-    {
-        var bytes = System.Text.Encoding.UTF8.GetBytes(url.Replace("://[::]", "://127.0.0.1").Replace("://0.0.0.0", "://127.0.0.1"));
-        held.SetLength(0);
-        held.Write(bytes);
-        held.Flush(true);
-    }
-}

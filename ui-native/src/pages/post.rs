@@ -16,11 +16,8 @@ use gpui_component::{
 use serde_json::{json, Value};
 
 use super::affiliate::{effective_pick, template_markers, LAST_PRODUCT, link_body, parse_templates, with_link, Template};
-use crate::kit::{self, from_server, request, text, tx, tx_with, Method};
+use crate::kit::{self, chip, from_server, request, text, tx, tx_with, Method, HIDDEN};
 
-/// The four destinations with the same fixed labels the web chip row shows (JSX:8, not translated).
-/// Past this long without a render the page counts as hidden and the queue is no longer read.
-const HIDDEN: Duration = Duration::from_secs(7);
 pub(super) const PLATFORMS: [(&str, &str); 4] =[("youtube", "YouTube"), ("facebook", "Facebook Page"), ("instagram", "Instagram"), ("threads", "Threads")];
 
 /// The fixed width of a queue row's buttons, so the columns before it line up row to row.
@@ -1192,34 +1189,6 @@ impl PostPage {
 }
 
 impl PostPage {
-    fn card(&self, cx: &App, title: Option<SharedString>) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .when_some(title, |d, t| d.child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(t)))
-    }
-
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
-    }
 
     fn label(text_label: SharedString, cx: &App) -> gpui::Div {
         div().text_xs().text_color(cx.theme().muted_foreground).child(text_label)
@@ -1309,7 +1278,7 @@ impl PostPage {
             .iter()
             .map(|t| {
                 let name = t.name.clone();
-                Self::chip(SharedString::from(format!("post-{side}-tmpl-{name}")), name.clone().into(), chosen == name, cx).on_click(cx.listener(move |page, _, _, cx| {
+                chip(SharedString::from(format!("post-{side}-tmpl-{name}")), name.clone().into(), chosen == name, cx).on_click(cx.listener(move |page, _, _, cx| {
                     page.box_pick = name.clone();
                     cx.notify();
                 }))
@@ -1370,8 +1339,7 @@ impl PostPage {
     fn comment_box(&self, target: &Option<Value>, cx: &mut Context<Self>) -> gpui::Div {
         let (muted, danger) = (cx.theme().muted_foreground, cx.theme().danger);
         let adding = target.is_none();
-        let mut form = self
-            .card(cx, Some(tx(cx, if adding { "ADD_EXISTING_POST" } else { "COMMENT_UNDER_POST" })))
+        let mut form = kit::card(cx, Some(tx(cx, if adding { "ADD_EXISTING_POST" } else { "COMMENT_UNDER_POST" })))
             .border_color(cx.theme().primary);
         match target {
             None => {
@@ -1379,7 +1347,7 @@ impl PostPage {
                     .iter()
                     .map(|(id, name)| {
                         let pick: &'static str = id;
-                        Self::chip(SharedString::from(format!("post-box-to-{pick}")), (*name).into(), self.box_platform == pick, cx).on_click(cx.listener(move |page, _, _, cx| {
+                        chip(SharedString::from(format!("post-box-to-{pick}")), (*name).into(), self.box_platform == pick, cx).on_click(cx.listener(move |page, _, _, cx| {
                             page.box_platform = pick;
                             cx.notify();
                         }))
@@ -1436,7 +1404,7 @@ impl PostPage {
             .map(|(id, name)| {
                 let on = self.platforms.contains(id);
                 let pick: &'static str = *id;
-                Self::chip(SharedString::from(format!("post-to-{pick}")), (*name).into(), on, cx)
+                chip(SharedString::from(format!("post-to-{pick}")), (*name).into(), on, cx)
                     .on_click(cx.listener(move |page, _, _, cx| page.toggle_platform(pick, cx)))
             })
             .collect();
@@ -1445,7 +1413,7 @@ impl PostPage {
             .map(|value| {
                 let on = self.privacy == *value;
                 let pick: &'static str = *value;
-                Self::chip(SharedString::from(format!("post-privacy-{pick}")), tx(cx, &pick.to_uppercase()), on, cx)
+                chip(SharedString::from(format!("post-privacy-{pick}")), tx(cx, &pick.to_uppercase()), on, cx)
                     .on_click(cx.listener(move |page, _, _, cx| {
                         page.privacy = pick;
                         cx.notify();
@@ -1463,7 +1431,7 @@ impl PostPage {
             .border_color(card_line)
             .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(tx(cx, "NEW_POST_2")))
             .child(Self::label(tx(cx, "VIDEOS_MADE_IN_THE_APP"), cx))
-            .child(div().flex().child(Self::chip("post-pick-video".into(), video_label, open, cx).on_click(cx.listener(|page, _, _, cx| {
+            .child(div().flex().child(chip("post-pick-video".into(), video_label, open, cx).on_click(cx.listener(|page, _, _, cx| {
                 page.open = if page.open == Some(Menu::Video) { None } else { Some(Menu::Video) };
                 cx.notify();
             }))))
@@ -1668,7 +1636,7 @@ impl PostPage {
             .child(div().w(px(ACTIONS_W)).flex_none());
         let rows: Vec<_> = self.posts.iter().map(|p| self.queue_row(p, cx)).collect();
         let form = self.cbox.clone().map(|target| self.comment_box(&target, cx));
-        self.card(cx, Some(tx(cx, "POSTING_SCHEDULE")))
+        kit::card(cx, Some(tx(cx, "POSTING_SCHEDULE")))
             .children(others.map(|names| div().text_sm().text_color(warn).child(tx_with(cx, "OTHER_MACHINE_SAME_DATA", &[&names]))))
             .child(
                 div().flex().child(

@@ -1,7 +1,7 @@
 /* What to do with a finished video: post it, write its post text, make a cover, find parts worth a short. */
 import { tx } from '../i18n/core.js';
 import { useState } from 'react';
-import { useApp } from '../context.jsx';
+import { useApp } from '../state/AppContext.jsx';
 import { responseError } from '../lib/api.js';
 import { parseSrt, highlights, clock } from '../lib/highlights.js';
 import { clipRange, toSec } from '../lib/segments.js';

@@ -17,7 +17,7 @@ use gpui_component::{
 use serde_json::{json, Value};
 
 use super::source::{lang_label, LANGS};
-use crate::kit::{self, encode, file_label, from_server, request, text, tx, tx_with, Method};
+use crate::kit::{self, chip, encode, file_label, from_server, job_live, request, text, tx, tx_with, Method};
 
 const MIN: usize = 2;
 const MAX: usize = 12;
@@ -73,10 +73,6 @@ fn parse_piper(val: &Value) -> Vec<(String, String)> {
             Some((name, v["label"].as_str().unwrap_or_default().to_string()))
         })
         .collect()
-}
-
-fn job_live(job: &Value) -> bool {
-    matches!(text(job, "status").as_ref(), "queued" | "running")
 }
 
 // ----------------------------------------------------------------- page
@@ -285,34 +281,6 @@ impl ProductVideoPage {
 }
 
 impl ProductVideoPage {
-    fn card(cx: &App, title: SharedString) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-    }
-
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
-    }
 
     fn label(text_label: SharedString, cx: &App) -> gpui::Div {
         div().text_xs().text_color(cx.theme().muted_foreground).child(text_label)
@@ -357,7 +325,7 @@ impl ProductVideoPage {
                     .into_any_element()
             })
             .collect();
-        Self::card(cx, tx(cx, "PRODUCT_PICTURES"))
+        kit::card(cx, Some(tx(cx, "PRODUCT_PICTURES")))
             .children(rows)
             .child(
                 div().flex().child(
@@ -372,7 +340,7 @@ impl ProductVideoPage {
 
     fn text_card(&self, cx: &mut Context<Self>) -> gpui::Div {
         let muted = cx.theme().muted_foreground;
-        Self::card(cx, tx(cx, "SELLING_TEXT"))
+        kit::card(cx, Some(tx(cx, "SELLING_TEXT")))
             .child(Self::label(tx(cx, "TITLE"), cx))
             .child(Input::new(&self.title_in).small().w_full())
             .child(Self::label(tx(cx, "SHORT_LINES_ONE_PER_PICTURE"), cx))
@@ -391,7 +359,7 @@ impl ProductVideoPage {
             .into_iter()
             .enumerate()
             .map(|(i, (value, label))| {
-                Self::chip(SharedString::from(format!("pv-voice-{i}")), label, self.voice == value, cx)
+                chip(SharedString::from(format!("pv-voice-{i}")), label, self.voice == value, cx)
                     .on_click(cx.listener(move |page, _, _, cx| {
                         page.voice = value.clone();
                         cx.notify();
@@ -403,7 +371,7 @@ impl ProductVideoPage {
             .iter()
             .map(|(code, _)| {
                 let code = *code;
-                Self::chip(SharedString::from(format!("pv-lang-{code}")), lang_label(code, cx), self.lang == code, cx)
+                chip(SharedString::from(format!("pv-lang-{code}")), lang_label(code, cx), self.lang == code, cx)
                     .on_click(cx.listener(move |page, _, _, cx| {
                         page.lang = code.to_string();
                         cx.notify();
@@ -414,7 +382,7 @@ impl ProductVideoPage {
         let format_chips: Vec<AnyElement> = FORMATS
             .into_iter()
             .map(|(value, code)| {
-                Self::chip(SharedString::from(format!("pv-format-{value}")), tx(cx, code), self.format == value, cx)
+                chip(SharedString::from(format!("pv-format-{value}")), tx(cx, code), self.format == value, cx)
                     .on_click(cx.listener(move |page, _, _, cx| {
                         page.format = value;
                         cx.notify();
@@ -424,7 +392,7 @@ impl ProductVideoPage {
             .collect();
         let music: SharedString = self.music.as_ref().map(|m| file_name(m).into()).unwrap_or_default();
         let has_voice = !self.voice.is_empty();
-        Self::card(cx, tx(cx, "VOICE_AND_MUSIC"))
+        kit::card(cx, Some(tx(cx, "VOICE_AND_MUSIC")))
             .child(Self::label(tx(cx, "VOICE"), cx))
             .child(div().flex().flex_wrap().gap_1().children(voice_chips))
             .when(has_voice, |d| d.child(Self::label(tx(cx, "READING_LANGUAGE"), cx)).child(div().flex().flex_wrap().gap_1().children(lang_chips)))
@@ -490,7 +458,7 @@ impl ProductVideoPage {
             }
         });
         let cancel_id = id.clone();
-        Self::card(cx, tx(cx, "RESULT"))
+        kit::card(cx, Some(tx(cx, "RESULT")))
             .child(div().text_sm().when(status == "done", |d| d.text_color(accent)).when(status == "error", |d| d.text_color(danger)).child(line))
             .children(bar)
             .when(live && !id.is_empty(), |d| {

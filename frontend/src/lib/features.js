@@ -1,8 +1,8 @@
 import { store } from './prefs.js';
 
 /* Features can be switched off, alone or a whole module at a time (modules/index.js). Video and the settings tab always stay. */
-/* The overlay over the screen needs the desktop window: in a browser the feature is left out altogether. */
-export const available = id => id !== 'screen' || !!globalThis.window?.vtOverlay;
+/* Screen page hosts both local WGC Capture/Recorder (all environments) and live overlay translation (desktop). */
+export const available = () => true;
 const FIXED = ['video', 'settings', 'home']; // never hidden, whatever is stored
 export const isFixed = f => !!f.fixed || FIXED.includes(f.id);
 export const loadHidden = () => { try { const v = JSON.parse(localStorage.getItem('vt-hidden')); return Array.isArray(v) ? v.filter(id => !FIXED.includes(id)) : []; } catch { return []; } };

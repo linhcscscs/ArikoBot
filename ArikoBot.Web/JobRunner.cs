@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Options;
 
 public record JobOptions(string Tgt, string? Src, string Model, bool Sub, bool Dub, bool Ocr, bool KeepBg, string Tts, string? Voice, string? VoiceRef, bool Expressive, string OcrMode, bool Accents, RefineOptions? Refine, string? ExportDir, string Formats, bool Bilingual, string? ExportName = null, bool Denoise = false, string[]? Agents = null, int Speakers = 1, string SpeakerVoices = "", string SubBg = "", double SubBgOpacity = 0.6, bool Review = false, string? SegmentsFile = null, int SubSize = 0, string SubColor = "", bool SubTop = false, string Glossary = "", bool FitDub = false, string Clip = "", string OcrRegion = "", string Vertical = "", string LogoPos = "", double LogoOpacity = 1, string VoiceFx = "", string TranslateEngine = "local", string AsrEngine = "local", string AsrModel = "", bool Song = false, // the 2.1 subtitle style, added at the end with defaults so Portal's positional call and every old draft.json still read
     string SubFont = "", int SubAlign = 0, int? SubMarginV = null, bool SubBold = false, bool SubItalic = false, double? SubOutline = null, string SubOutlineColor = "", double? SubShadow = null, double SubSpacing = 0, string SubEffect = "", string SubHighlightColor = "");
@@ -33,14 +34,30 @@ public class Job
     public bool Dub => Options?.Dub == true;
     public bool Review => Options?.Review == true;                        // a draft that can still be edited and rendered
     public string Clip => Options?.Clip ?? "";
-    public string? Error { get; set; }
+    I18nText? _error;
+    [JsonIgnore] public I18nText? ErrorInfo { get => _error; private set => _error = value; }
+    public string? Error
+    {
+        get => _error?.Text;
+        set => _error = value is null ? null : new(value, _error?.Code, _error?.Args);
+    }
     // what a finished job has to say about its result (the pipeline's "note: " line): nothing was spoken in the file, so its subtitles are empty
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Note { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ErrorCode { get; private set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string[]? ErrorArgs { get; private set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ErrorCode
+    {
+        get => _error?.Code;
+        private set => _error = value is null && _error is null ? null : new(_error?.Text ?? "", value, _error?.Args);
+    }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? ErrorArgs
+    {
+        get => _error?.Args;
+        private set => _error = value is null && _error is null ? null : new(_error?.Text ?? "", _error?.Code, value);
+    }
     public void SetStep(I18nText t) { Step = t.Text; StepCode = t.Code; StepArgs = t.Args; }
     public void SetStep(string code, string text, params string[] args) => SetStep(I18n.Of(code, text, args));
-    public void SetError(I18nText t) { Error = t.Text; ErrorCode = t.Code; ErrorArgs = t.Args; }
+    public void SetError(I18nText t) => _error = t;
     public void SetError(string code, string text, params string[] args) => SetError(I18n.Of(code, text, args));
     public void SetError(Exception e) => SetError(JobRunner.IsDiskFull(e) ? JobRunner.NoSpace : I18n.From(e));
     public string Stem { get; set; } = "";   // source name, for the {name} token of the export name pattern
@@ -58,23 +75,23 @@ public class Job
 }
 
 /// <summary>Runs the Python pipeline (python -m arikobot.cli) as a child process per job.</summary>
-public partial class JobRunner(IConfiguration cfg, IWebHostEnvironment env, IServiceProvider sp)
+public partial class JobRunner(IConfiguration cfg, IWebHostEnvironment env, IServiceProvider sp, IOptions<VideoTranslatorOptions> options)
 {
     public ConcurrentDictionary<string, Job> Jobs { get; } = new();
     // Repo root = parent of the web project; override with VideoTranslator:Root / :Python.
     // Packaged app: python/ sits next to the exe, so the exe folder is the root. Dev checkout: the repo root above the web project.
     public bool Packaged => File.Exists(Path.Combine(env.ContentRootPath, "python", "requirements.txt"));
-    public string Root => cfg["VideoTranslator:Root"] ?? (Packaged ? env.ContentRootPath : Path.GetFullPath(Path.Combine(env.ContentRootPath, "..")));
-    public string DataDir => cfg["VideoTranslator:DataDir"] is { Length: > 0 } d ? d : Path.Combine(Root, "data");
-    public string ImportRoot => cfg["VideoTranslator:ImportRoot"] ?? "";
-    public string ExportRoot => cfg["VideoTranslator:ExportRoot"] ?? Path.Combine(Root, "exports");
-    public bool AutoExport => string.Equals(cfg["VideoTranslator:AutoExport"], "true", StringComparison.OrdinalIgnoreCase); // copy every result to ExportRoot
-    public bool CustomPython => cfg["VideoTranslator:Python"] is { Length: > 0 };
+    public string Root => options.Value.Root ?? (Packaged ? env.ContentRootPath : Path.GetFullPath(Path.Combine(env.ContentRootPath, "..")));
+    public string DataDir => options.Value.DataDir is { Length: > 0 } d ? d : Path.Combine(Root, "data");
+    public string ImportRoot => options.Value.ImportRoot ?? "";
+    public string ExportRoot => options.Value.ExportRoot ?? Path.Combine(Root, "exports");
+    public bool AutoExport => options.Value.AutoExport; // copy every result to ExportRoot
+    public bool CustomPython => options.Value.Python is { Length: > 0 };
     // Plug-and-play build ships its own interpreter with every library already installed (python-rt/); else the .venv.
     public string BundledPython => Path.Combine(Root, "python-rt", "python.exe");
     public bool HasBundledPython => File.Exists(BundledPython);
     public string AppPython => HasBundledPython ? BundledPython : Path.Combine(Root, ".venv", "Scripts", "python.exe");
-    public string Python => cfg["VideoTranslator:Python"] ?? (UsesMachine ? EnvPython : AppPython);
+    public string Python => options.Value.Python ?? (UsesMachine ? EnvPython : AppPython);
 
     /// <summary>
     /// Test seam, honoured only when the environment variable VT_TEST=1 is set (tests/disk_full_test.js): the free space,
@@ -187,6 +204,9 @@ public partial class JobRunner(IConfiguration cfg, IWebHostEnvironment env, ISer
         if (o.SubHighlightColor != "") { psi.ArgumentList.Add("--sub-highlight-color"); psi.ArgumentList.Add(o.SubHighlightColor); }
         if (o.Sub && Directory.Exists(FontsDir) && Directory.EnumerateFiles(FontsDir).Any(f => Path.GetExtension(f).ToLowerInvariant() is ".ttf" or ".otf" or ".ttc"))
         { psi.ArgumentList.Add("--sub-fonts-dir"); psi.ArgumentList.Add(FontsDir); }
+        // Pass --font explicitly from FontStore: the font file for drawing text on images (OCR overlay, not libass)
+        if (sp.GetRequiredService<FontStore>().FontFile(o.Tgt) is { } fontPath)
+        { psi.ArgumentList.Add("--font"); psi.ArgumentList.Add(fontPath); }
         if (o.FitDub) psi.ArgumentList.Add("--fit");
         if (o.Glossary != "") psi.ArgumentList.Add("--glossary=" + o.Glossary); // "=" form: a value starting with "-" is still a value
         if (o.SegmentsFile is not null) { psi.ArgumentList.Add("--segments"); psi.ArgumentList.Add(o.SegmentsFile); }
@@ -447,6 +467,9 @@ public partial class JobRunner(IConfiguration cfg, IWebHostEnvironment env, ISer
             if (o.Edits is not null) { psi.ArgumentList.Add("--edits"); psi.ArgumentList.Add(o.Edits); }
             AddRefine(psi, o.Refine);
             AddAiEngines(psi, o.TranslateEngine, "local", "");
+            // Pass --font from FontStore for drawing translated text on comic pages
+            if (sp.GetRequiredService<FontStore>().FontFile(o.Tgt) is { } fontPath)
+            { psi.ArgumentList.Add("--font"); psi.ArgumentList.Add(fontPath); }
             await Exec(job, psi, outDir, o.ExportDir ?? "", o.ExportName);
         });
         return job;

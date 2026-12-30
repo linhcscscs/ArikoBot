@@ -2,6 +2,7 @@
 import { skillText } from './skills.js';
 import { store } from './prefs.js';
 import { isCloneEngine } from './needs.js';
+import { num } from './format.js';
 
 export const START = {
   srcMode: 'file', local: '', url: '', from: '', to: '',
@@ -39,7 +40,6 @@ export function migrateStyle(raw) {
   return s;
 }
 
-const num = (x, d) => { const v = Number.parseFloat(x); return Number.isFinite(v) ? v : d; };
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /* the style as the server takes it: every new sub_* field, and sub_top beside sub_align so an older reader still sees top/bottom */

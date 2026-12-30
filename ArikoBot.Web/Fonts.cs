@@ -252,6 +252,27 @@ public class FontStore(JobRunner runner)
 
     // ---- helpers ----
 
+    /// <summary>The best custom font file path for drawing text in this target language, or null when no font is imported.
+    /// Prefers a Vietnamese-supporting face; falls back to the first .ttf/.otf/.ttc file in the custom fonts folder.</summary>
+    public string? FontFile(string tgt)
+    {
+        lock (gate)
+        {
+            var fonts = Custom(false);
+            if (fonts.Count == 0) return null;
+            // Prefer a Vietnamese face when the target is Vietnamese
+            if ((tgt ?? "").StartsWith("vi"))
+            {
+                var vi = fonts.FirstOrDefault(f => f.Vi);
+                if (vi is not null && vi.Files.Length > 0)
+                    return Path.Combine(Dir, vi.Files[0]);
+            }
+            // Fall back to the first face's first file
+            var first = fonts.FirstOrDefault(f => f.Files.Length > 0);
+            return first is not null ? Path.Combine(Dir, first.Files[0]) : null;
+        }
+    }
+
     /// <summary>The bytes begin with a sfnt font: 00 01 00 00 or "true" (ttf), "OTTO" (otf), "ttcf" (collection).</summary>
     static bool FontMagic(byte[] d, out string ext)
     {

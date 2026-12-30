@@ -14,13 +14,11 @@ use gpui_component::{
 };
 use serde_json::{json, Value};
 
-use crate::kit::{self, encode, from_server, request, text, tx, tx_with, Handoff, Method};
+use crate::kit::{self, encode, from_server, request, text, tx, tx_with, Handoff, Method, HIDDEN};
 use crate::need;
 
 /// `DownloadLinks.Max` on the server.
 const MAX: usize = 20;
-/// Past this long without a render the page counts as hidden and the clock stops (watch.rs).
-const HIDDEN: Duration = Duration::from_secs(7);
 
 // ----------------------------------------------------------------- pure helpers
 
@@ -348,20 +346,6 @@ impl DownloadPage {
     }
 }
 
-fn card(cx: &App, title: SharedString) -> gpui::Div {
-    let theme = cx.theme();
-    div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .p_3()
-        .rounded_md()
-        .bg(theme.secondary)
-        .border_1()
-        .border_color(theme.border)
-        .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-}
-
 impl Render for DownloadPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.seen = Some(Instant::now());
@@ -381,7 +365,7 @@ impl Render for DownloadPage {
         let youtube = regex::Regex::new(r"(?i)youtu\.?be").unwrap().is_match(&self.text);
         let found = self.found.clone().map(|f| self.found_list(&f, cx));
         let checking = self.busy && self.found.is_none();
-        let top = card(cx, tx(cx, "DOWNLOAD_VIDEOS"))
+        let top = kit::card(cx, Some(tx(cx, "DOWNLOAD_VIDEOS")))
             .child(div().text_xs().text_color(muted).child(tx(cx, "DOWNLOAD_LINKS_LABEL")))
             .child(div().h(px(110.)).w_full().child(Textarea::new(&self.text_in).h(px(110.))))
             .children(youtube.then(|| need::note("youtube", cx)).flatten())
@@ -410,7 +394,7 @@ impl Render for DownloadPage {
             .children(self.cmsg.clone().map(|(ok, m)| div().text_sm().text_color(if ok { accent } else { danger }).child(m)));
         let rows: Vec<AnyElement> = self.list.clone().iter().map(|x| self.row(x, cx)).collect();
         let empty = rows.is_empty();
-        let list = card(cx, tx(cx, "DOWNLOADED_VIDEOS"))
+        let list = kit::card(cx, Some(tx(cx, "DOWNLOADED_VIDEOS")))
             .when(empty, |d| d.child(div().text_xs().text_color(muted).child(tx(cx, "NONE_YET_2"))))
             .when(!empty, |d| {
                 d.child(

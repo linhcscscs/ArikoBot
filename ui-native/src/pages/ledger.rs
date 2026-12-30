@@ -12,7 +12,7 @@ use gpui_component::{
 };
 use serde_json::{json, Value};
 
-use crate::kit::{self, encode, request, tx, tx_with, Method};
+use crate::kit::{self, chip, encode, request, tx, tx_with, Method};
 
 /// 1/10000: four decimals at most, as `SCALE` of ledger.js.
 const UNIT: i128 = 10_000;
@@ -454,34 +454,6 @@ impl LedgerPage {
 }
 
 impl LedgerPage {
-    fn card(cx: &App, title: SharedString) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-    }
-
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
-    }
 
     fn labeled(label: SharedString, input: &Entity<InputState>, width: f32, cx: &App) -> gpui::Div {
         div()
@@ -500,7 +472,7 @@ impl LedgerPage {
             .enumerate()
             .map(|(i, value)| {
                 let on = if channel { self.f.channel == value } else { self.f.category == value };
-                Self::chip(SharedString::from(format!("{prefix}-{i}")), value.clone().into(), on, cx)
+                chip(SharedString::from(format!("{prefix}-{i}")), value.clone().into(), on, cx)
                     .on_click(cx.listener(move |page, _, _, cx| {
                         let mut f = page.f.clone();
                         if channel {
@@ -523,7 +495,7 @@ impl LedgerPage {
         let kinds: Vec<AnyElement> = [("in", "LEDGER_IN"), ("out", "LEDGER_OUT")]
             .into_iter()
             .map(|(kind, code)| {
-                Self::chip(SharedString::from(format!("lg-kind-{kind}")), tx(cx, code), self.f.kind == kind, cx)
+                chip(SharedString::from(format!("lg-kind-{kind}")), tx(cx, code), self.f.kind == kind, cx)
                     .on_click(cx.listener(move |page, _, _, cx| {
                         page.f.kind = kind.into();
                         cx.notify();
@@ -533,7 +505,7 @@ impl LedgerPage {
             .collect();
         let cats: Vec<String> = CATEGORIES.iter().map(|c| tx(cx, c).to_string()).collect();
         let chans = channels(&self.list);
-        Self::card(cx, tx(cx, "LEDGER_TITLE"))
+        kit::card(cx, Some(tx(cx, "LEDGER_TITLE")))
             .child(
                 div()
                     .flex()
@@ -582,7 +554,7 @@ impl LedgerPage {
             .chain(channels(&self.list).into_iter().map(|c| (c.clone(), SharedString::from(c))))
             .enumerate()
             .map(|(i, (value, label))| {
-                Self::chip(SharedString::from(format!("lg-fch-{i}")), label, self.flt.channel == value, cx)
+                chip(SharedString::from(format!("lg-fch-{i}")), label, self.flt.channel == value, cx)
                     .on_click(cx.listener(move |page, _, _, cx| {
                         page.flt.channel = value.clone();
                         cx.notify();
@@ -593,7 +565,7 @@ impl LedgerPage {
         let kind_chips: Vec<AnyElement> = [("", "LEDGER_ALL"), ("in", "LEDGER_IN"), ("out", "LEDGER_OUT")]
             .into_iter()
             .map(|(kind, code)| {
-                Self::chip(SharedString::from(format!("lg-fk-{kind}")), tx(cx, code), self.flt.kind == kind, cx)
+                chip(SharedString::from(format!("lg-fk-{kind}")), tx(cx, code), self.flt.kind == kind, cx)
                     .on_click(cx.listener(move |page, _, _, cx| {
                         page.flt.kind = kind.into();
                         cx.notify();
@@ -604,7 +576,7 @@ impl LedgerPage {
         // CSV export and import stay on the web page (a file save and a file read with the CSV rules of ledger.js)
         let web = kit::url("/#ledger");
         let web2 = web.clone();
-        Self::card(cx, tx(cx, "LEDGER_FILTER"))
+        kit::card(cx, Some(tx(cx, "LEDGER_FILTER")))
             .child(div().flex().flex_wrap().gap_4().child(Self::labeled(tx(cx, "LEDGER_FROM"), &self.from_in, 150., cx)).child(Self::labeled(tx(cx, "LEDGER_TO"), &self.to_in, 150., cx)))
             .child(div().text_xs().text_color(muted).child(tx(cx, "LEDGER_CHANNEL")))
             .child(div().flex().flex_wrap().gap_1().children(chan_chips))
@@ -624,7 +596,7 @@ impl LedgerPage {
         let theme = cx.theme();
         let (muted, line, danger, accent) = (theme.muted_foreground, theme.border, theme.danger, theme.primary);
         if rows.is_empty() {
-            return Self::card(cx, title).child(div().text_xs().text_color(muted).child(tx(cx, "LEDGER_EMPTY")));
+            return kit::card(cx, Some(title)).child(div().text_xs().text_color(muted).child(tx(cx, "LEDGER_EMPTY")));
         }
         let row = |cells: [SharedString; 5], head: bool, warn: Option<bool>| {
             let [a, b, c, d, e] = cells;
@@ -650,14 +622,14 @@ impl LedgerPage {
                 row([key, r.currency.into(), show(&r.thu).into(), show(&r.chi).into(), show(&r.left).into()], false, Some(r.left.starts_with('-')))
             })
             .collect();
-        Self::card(cx, title).child(head).children(body)
+        kit::card(cx, Some(title)).child(head).children(body)
     }
 
     fn entries_card(&self, shown: &[Entry], cx: &mut Context<Self>) -> gpui::Div {
         let theme = cx.theme();
         let (muted, line) = (theme.muted_foreground, theme.border);
         if shown.is_empty() {
-            return Self::card(cx, tx(cx, "LEDGER_ENTRIES")).child(div().text_sm().text_color(muted).child(tx(cx, "LEDGER_EMPTY")));
+            return kit::card(cx, Some(tx(cx, "LEDGER_ENTRIES"))).child(div().text_sm().text_color(muted).child(tx(cx, "LEDGER_EMPTY")));
         }
         let head = div()
             .flex()
@@ -711,7 +683,7 @@ impl LedgerPage {
                     .into_any_element()
             })
             .collect();
-        Self::card(cx, tx(cx, "LEDGER_ENTRIES")).child(head).children(rows)
+        kit::card(cx, Some(tx(cx, "LEDGER_ENTRIES"))).child(head).children(rows)
     }
 }
 

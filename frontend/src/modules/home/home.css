@@ -1,5 +1,7 @@
 /* Trang chủ: Tổng quan and Công việc. Tokens come from styles.css; everything here is prefixed hm- (or under .hm). */
-.hm{display:grid;grid-template-columns:minmax(0,1fr);gap:28px} /* a part is never wider than the page */
+.hm{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--region-gap)} /* a part is never wider than the page */
+.hm .card{margin-bottom:0}
+.hm .hm-cols .card{display:block}
 .hm h3{margin:0 0 10px;font-size:16px}
 .hm .btn.sm{padding:5px 12px;font-size:13.5px}
 .hm .btn.quiet{background:none;border-color:transparent;color:var(--accent);margin-top:6px}
@@ -18,7 +20,7 @@
 button.hm-link{display:inline;flex:none;min-width:0;background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
 .hm-drop .err{margin:10px 0 0}
 
-.hm-cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;align-items:start}
+.hm-cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--region-gap);align-items:start}
 .hm-list,.hm-jumps{list-style:none;margin:0;padding:0}
 .hm-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px 12px;align-items:center;min-height:54px;padding:8px 0;border-top:1px solid var(--line)}
 .hm-row:first-child{border-top:0}
@@ -27,7 +29,7 @@ button.hm-link{display:inline;flex:none;min-width:0;background:none;border:0;pad
 .hm-name{display:flex;align-items:baseline;min-width:0;max-width:100%}
 .hm-tgt{flex:none;white-space:nowrap}
 .hm-main small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
-.hm-time{white-space:nowrap}.hm-row>.hm-chip,.hm-row>.btn{justify-self:end;white-space:nowrap}
+.hm-time{white-space:nowrap;font-variant-numeric:tabular-nums}.hm-row>.hm-chip,.hm-row>.btn{justify-self:end;white-space:nowrap}
 .hm-chip{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);font-size:12.5px;white-space:nowrap}
 .hm-chip.done{color:var(--ok);border-color:currentColor;background:none}
 .hm-chip.error{color:var(--err);border-color:currentColor;background:none}

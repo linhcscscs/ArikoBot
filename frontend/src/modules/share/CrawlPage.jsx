@@ -1,7 +1,7 @@
 /* Data collection: list of pages in, table + CSV/JSON out. */
 import { tx, fromServer } from '../../i18n/core.js';
 import { useState } from 'react';
-import { useApp } from '../../context.jsx';
+import { useApp } from '../../state/AppContext.jsx';
 import { api } from '../../lib/api.js';
 import { skillText } from '../../lib/skills.js';
 import { Card, Text, Area, Check, SkillSelect } from '../../components/ui.jsx';

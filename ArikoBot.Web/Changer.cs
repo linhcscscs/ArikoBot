@@ -207,7 +207,7 @@ public class ChangerController(VoiceEngine engine, JobRunner runner) : Controlle
     [HttpPost("say"), RequestSizeLimit(20_000)]
     public async Task<IActionResult> Say(Line l)
     {
-        if (JobsController.Blank(l.Text) || l.Text.Length > 2000 || !System.Text.RegularExpressions.Regex.IsMatch(l.Language ?? "", "^[a-z]{2,3}$")) return I18n.Bad("SENTENCE_SPEAK_NOT_VALID", "Câu cần đọc không hợp lệ.");
+        if (JobValidator.Blank(l.Text) || l.Text.Length > 2000 || !System.Text.RegularExpressions.Regex.IsMatch(l.Language ?? "", "^[a-z]{2,3}$")) return I18n.Bad("SENTENCE_SPEAK_NOT_VALID", "Câu cần đọc không hợp lệ.");
         try { await engine.Say(l.Text, l.Language!, l.Voice ?? [], l.Output ?? "", HttpContext.RequestAborted); return NoContent(); }
         catch (Exception e) when (e is not OperationCanceledException) { return I18n.Bad(e); }
     }

@@ -18,12 +18,11 @@ use gpui_component::{
 };
 use serde_json::Value;
 
-use crate::kit::{self, encode, from_server, request, request_bytes, said, text, tx, tx_with, Method};
+use crate::kit::{self, chip, encode, from_server, job_error_text, request, request_bytes, said, text, tx, tx_with, Method, SetupPoll, HIDDEN};
 use crate::media::{self, Sound, Tracker};
 use crate::recorder::{Recorder, temp_record_path};
 use super::source::{LANGS, MODELS, lang_label};
 
-const HIDDEN: Duration = Duration::from_secs(7);
 /// The preview key of the recorded take; the colon keeps it apart from any voice name (`voice_name_ok`).
 const REC_KEY: &str = ":record";
 const HIDDEN_PREVIEW: Duration = Duration::from_secs(1);
@@ -244,16 +243,6 @@ fn job_step_summary(job: &Value, cx: &App) -> String {
     if step.is_empty() { text(job, "status").to_string() } else { format!("{step}{pct}") }
 }
 
-fn job_error_text(job: &Value, cx: &App) -> Option<String> {
-    let msg = from_server(
-        cx,
-        job["errorCode"].as_str(),
-        job["errorArgs"].as_array().map(Vec::as_slice),
-        job["error"].as_str().unwrap_or_default(),
-    );
-    (!msg.is_empty()).then(|| msg.to_string())
-}
-
 impl VoicePage {
     fn busy(&self) -> bool {
         let live = self.job.as_ref().is_some_and(|j| matches!(text(j, "status").as_ref(), "queued" | "running"));
@@ -311,78 +300,18 @@ impl VoicePage {
         });
     }
 
-    fn start_setup_poll(&mut self, cx: &mut Context<Self>) {
-        if self.setup_polling {
-            return;
-        }
-        self.setup_polling = true;
-        self.check_setup(cx);
-        cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(Duration::from_secs(3)).await;
-            let keep = this.update(cx, |page, cx| {
-                if !page.setup_polling {
-                    return false;
-                }
-                page.check_setup(cx);
-                true
-            });
-            if !matches!(keep, Ok(true)) {
-                break;
-            }
-        })
-        .detach();
-    }
-
-    fn check_setup(&mut self, cx: &mut Context<Self>) {
-        kit::poll(cx, "/api/setup", |page, answer, cx| {
-            let Ok(s) = answer else { return };
-            let state = s["state"].as_str().unwrap_or_default();
-            let ready = state == "ready";
-            let msg = from_server(
-                cx,
-                s["messageCode"].as_str(),
-                s["messageArgs"].as_array().map(Vec::as_slice),
-                s["message"].as_str().unwrap_or_default(),
-            );
-            page.setup_ready = ready;
-            page.setup_message = if ready { String::new() } else { msg.to_string() };
-            if ready || state != "installing" {
-                page.setup_polling = false;
-            }
-        });
-    }
-
     // ---------------------------------------------------------------- source
 
     fn pick_file(&mut self, cx: &mut Context<Self>) {
-        let prompt = cx.prompt_for_paths(gpui::PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: None,
-        });
-        cx.spawn(async move |this, cx| match prompt.await {
-            Ok(Ok(Some(paths))) => {
-                if let Some(path) = paths.into_iter().next() {
-                    this.update(cx, |page, cx| {
-                        page.picked_file = Some(path);
-                        page.drop_take();
-                        page.error = None;
-                        cx.notify();
-                    })
-                    .ok();
-                }
-            }
-            Ok(Err(err)) => {
-                this.update(cx, |page, cx| {
-                    page.error = Some(err.to_string());
-                    cx.notify();
-                })
-                .ok();
-            }
-            Ok(Ok(None)) | Err(_) => {}
-        })
-        .detach();
+        kit::pick_file_checked(
+            cx,
+            |page, _, path| {
+                page.picked_file = Some(path);
+                page.drop_take();
+                page.error = None;
+            },
+            |page, _, err| page.error = Some(err),
+        );
     }
 
     fn start_recording(&mut self, cx: &mut Context<Self>) {
@@ -613,7 +542,7 @@ impl VoicePage {
             }
             self.load_profiles(cx);
         } else {
-            self.error = job_error_text(&job, cx).or_else(|| Some(tx(cx, "ERROR_2").to_string()));
+            self.error = kit::job_error(&job, cx);
             self.job = Some(job);
         }
     }
@@ -812,35 +741,6 @@ impl VoicePage {
 
     // ---------------------------------------------------------------- render
 
-    fn card(&self, title: SharedString, cx: &App) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-    }
-
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
-    }
-
     /// One option inside an opened pick panel.
     fn option(id: SharedString, label: SharedString, on: bool, cx: &mut Context<Self>, pick: impl Fn(&mut VoicePage, &mut Context<VoicePage>) + 'static) -> gpui::Stateful<gpui::Div> {
         let theme = cx.theme();
@@ -877,7 +777,7 @@ impl VoicePage {
                 })
                 .on_click(cx.listener(|page, _, _, cx| page.toggle_record_play(cx)))
         });
-        self.card(tx(cx, "VOICE_SOURCE"), cx)
+        kit::card(cx, Some(tx(cx, "VOICE_SOURCE")))
             .child(
                 div()
                     .flex()
@@ -965,7 +865,7 @@ impl VoicePage {
             }
             div().flex().flex_wrap().gap_1().p_2().rounded_md().border_1().border_color(panel_line).children(rows)
         });
-        self.card(tx(cx, "SETTINGS"), cx)
+        kit::card(cx, Some(tx(cx, "SETTINGS")))
             .child(div().text_sm().text_color(muted).child(tx(cx, "VOICE_NAME")))
             .child(div().max_w(px_width()).child(Input::new(&self.name_input).small().w_full()))
             .child(
@@ -976,14 +876,14 @@ impl VoicePage {
                     .gap_2()
                     .child(div().text_sm().text_color(muted).child(tx(cx, "SPOKEN_LANGUAGE")))
                     .child(
-                        Self::chip("voice-lang-toggle".into(), lang_value, lang_on, cx).on_click(cx.listener(|page, _, _, cx| {
+                        chip("voice-lang-toggle".into(), lang_value, lang_on, cx).on_click(cx.listener(|page, _, _, cx| {
                             page.open = if page.open == Some(OpenMenu::Lang) { None } else { Some(OpenMenu::Lang) };
                             cx.notify();
                         })),
                     )
                     .child(div().text_sm().text_color(muted).child(tx(cx, "RECOGNITION_MODEL")))
                     .child(
-                        Self::chip("voice-model-toggle".into(), self.model.clone().into(), model_on, cx).on_click(cx.listener(|page, _, _, cx| {
+                        chip("voice-model-toggle".into(), self.model.clone().into(), model_on, cx).on_click(cx.listener(|page, _, _, cx| {
                             page.open = if page.open == Some(OpenMenu::Model) { None } else { Some(OpenMenu::Model) };
                             cx.notify();
                         })),
@@ -1030,7 +930,7 @@ impl VoicePage {
         let (muted, danger, ok) = (theme.muted_foreground, theme.danger, theme.primary);
         let live = self.job.as_ref().is_some_and(|j| matches!(text(j, "status").as_ref(), "queued" | "running"));
         let pct = self.job.as_ref().and_then(|j| j["percent"].as_f64()).map(|p| p.clamp(0.0, 100.0) as f32);
-        self.card(tx(cx, "PROCESS_CREATE_VOICE"), cx)
+        kit::card(cx, Some(tx(cx, "PROCESS_CREATE_VOICE")))
             .child(
                 div()
                     .flex()
@@ -1133,7 +1033,7 @@ impl VoicePage {
                     )
             })
             .collect();
-        self.card(tx(cx, "CREATED_VOICES"), cx)
+        kit::card(cx, Some(tx(cx, "CREATED_VOICES")))
             .children(self.profiles_error.clone().map(|e| div().text_sm().text_color(danger).child(e)))
             .children(self.preview_error.clone().map(|e| div().text_sm().text_color(danger).child(e)))
             .when(rows.is_empty(), |d| d.child(div().text_sm().text_color(muted).child(tx(cx, "NO_VOICES_YET"))))
@@ -1144,6 +1044,31 @@ impl VoicePage {
                     .text_color(muted)
                     .child(tx_with(cx, "USED_TAB_XTTS_ENGINE_CLONES_VOICE", &[&tx(cx, "VIDEO_DUBBING_TRAINED_VOICE").to_string()])),
             )
+    }
+}
+
+impl kit::SetupPoll for VoicePage {
+    fn setup_polling_mut(&mut self) -> &mut bool {
+        &mut self.setup_polling
+    }
+
+    fn check_setup(&mut self, cx: &mut Context<Self>) {
+        kit::poll(cx, "/api/setup", |page, answer, cx| {
+            let Ok(s) = answer else { return };
+            let state = s["state"].as_str().unwrap_or_default();
+            let ready = state == "ready";
+            let msg = from_server(
+                cx,
+                s["messageCode"].as_str(),
+                s["messageArgs"].as_array().map(Vec::as_slice),
+                s["message"].as_str().unwrap_or_default(),
+            );
+            page.setup_ready = ready;
+            page.setup_message = if ready { String::new() } else { msg.to_string() };
+            if ready || state != "installing" {
+                page.setup_polling = false;
+            }
+        });
     }
 }
 

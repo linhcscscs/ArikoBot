@@ -7,7 +7,7 @@ using Microsoft.Win32;
 // VideoTranslator installer (window): reassembles the *.zip.001, .002, ... next to this exe and extracts them.
 //   app.zip.*, ui.zip.*, runtime.zip.*  the app (required)    desktop.zip.*  own window (optional)    gpu.zip.*  NVIDIA libraries (optional)    voice.zip.*  voice changer (optional)
 //   /UPDATE /D=folder [/WAIT=pid] [/RELAUNCH=web|desktop]: started by the app itself; replaces only the modules found here.
-//   VideoTranslator-Setup.exe [/S] [/D=C:\target] [/EXPORT=D:\out] [/IMPORT=D:\in] [/NODESKTOP] [/NOVOICE] [/GPU] [/LANG=vi|en|zh]
+//   ArikoBot-Setup.exe [/S] [/D=C:\target] [/EXPORT=D:\out] [/IMPORT=D:\in] [/NODESKTOP] [/NOVOICE] [/GPU] [/LANG=vi|en|zh]
 //   The window asks for the language before anything else; it becomes the app's language.
 //   /S = no window, no questions, do not launch.
 //   Exit codes: 0 installed; 1 a folder given is not acceptable (nothing changed); 2 not installed, what is on disk is one whole version
@@ -43,7 +43,7 @@ static class Program
 
 sealed class Options
 {
-    public bool Silent, Desktop, Gpu, Voice, Native, Update;
+    public bool Silent, Desktop, Gpu, Voice, Native, Capture, RustEdition, Update;
     public int Wait;
     public string Relaunch = "web";
     public string Target = "";
@@ -73,9 +73,16 @@ sealed class Options
         bool hadGpu; // reinstalling over an install that has it: unticked, the runtime swap would drop it silently
         try { hadGpu = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(target, "installed.json")))?["modules"]?["gpu"] is not null; }
         catch (Exception) { hadGpu = false; } // no earlier install, or a damaged file
+        var rustEdition = Has("/RUST") || string.Equals(Arg("/EDITION="), "rust", StringComparison.OrdinalIgnoreCase);
         return new Options
         {
-            Silent = Has("/S"), Desktop = !Has("/NODESKTOP"), Voice = !Has("/NOVOICE"), Native = (Has("/NATIVE") || Has("/UPDATE")) && !Has("/NONATIVE"), Gpu = (Has("/GPU") || Has("/UPDATE") || hadGpu) && !Has("/NOGPU"), // a first install is the basic one
+            Silent = Has("/S"),
+            RustEdition = rustEdition,
+            Desktop = rustEdition ? Has("/DESKTOP") : !Has("/NODESKTOP"),
+            Voice = !Has("/NOVOICE"),
+            Native = (rustEdition || Has("/NATIVE") || Has("/UPDATE")) && !Has("/NONATIVE"),
+            Capture = (rustEdition || Has("/CAPTURE") || Has("/UPDATE")) && !Has("/NOCAPTURE"),
+            Gpu = (Has("/GPU") || Has("/UPDATE") || hadGpu) && !Has("/NOGPU"), // a first install is the basic one
             Target = target,
             Export = Arg("/EXPORT="), Import = Arg("/IMPORT="), Language = Arg("/LANG=")?.ToLowerInvariant() is "vi" or "en" or "zh" ? Arg("/LANG=")?.ToLowerInvariant() : null, // /LANG=EN from a script is the same language (review P2)
             Update = Has("/UPDATE"), Wait = int.TryParse(Arg("/WAIT="), out var pid) ? pid : 0, Relaunch = Arg("/RELAUNCH=") ?? "web",
@@ -119,8 +126,8 @@ static class Installer
         // that subfolder can be the user's too (a folder of theirs with this name): its files would be renamed and deleted below
         if (Foreign(target)) throw new ArgumentException("Thư mục này đã có file không phải của Ariko Bot, hãy chọn thư mục khác: " + target);
 
-        var sets = new[] { ("app", "Ứng dụng"), ("ui", "Giao diện"), ("runtime", "Python và thư viện"), ("desktop", "Cửa sổ riêng"), ("gpu", "Thư viện card NVIDIA"), ("voice", "Đổi giọng"), ("native", "Giao diện Rust (thử nghiệm)") }
-            .Select(m => (Name: m.Item1, Label: m.Item2, Parts: m.Item1 == "desktop" && !o.Desktop || m.Item1 == "gpu" && !o.Gpu || m.Item1 == "voice" && !o.Voice || m.Item1 == "native" && !o.Native ? [] : Options.Parts(m.Item1 + ".zip"))).ToArray();
+        var sets = new[] { ("app", "Ứng dụng"), ("ui", "Giao diện"), ("runtime", "Python và thư viện"), ("rust", "Lõi Rust"), ("desktop", "Cửa sổ riêng"), ("gpu", "Thư viện card NVIDIA"), ("voice", "Đổi giọng"), ("capture", "Quay màn hình"), ("native", "Giao diện Rust") }
+            .Select(m => (Name: m.Item1, Label: m.Item2, Parts: m.Item1 == "desktop" && !o.Desktop || m.Item1 == "gpu" && !o.Gpu || m.Item1 == "voice" && !o.Voice || m.Item1 == "capture" && !o.Capture || m.Item1 == "native" && !o.Native ? [] : Options.Parts(m.Item1 + ".zip"))).ToArray();
         if (!o.Update && sets.Take(3).Any(m => m.Parts.Length == 0))
             throw new FileNotFoundException("Thiếu file app.zip / ui.zip / runtime.zip cạnh file cài. Hãy giữ nguyên cả thư mục.");
         // the old folders stay on disk (as .old) until the new ones are in: room for all of the new files is needed first
@@ -248,7 +255,10 @@ static class Installer
 
         var web = Path.Combine(target, "VideoTranslator.exe"); // server + the default browser
         var window = Path.Combine(target, "desktop-app", "VideoTranslator Desktop.exe");
-        var launch = File.Exists(window) ? window : web;
+        var nativeExe = Path.Combine(target, "ui-native.exe");
+        var launch = (o.RustEdition || string.Equals(o.Relaunch, "native", StringComparison.OrdinalIgnoreCase)) && File.Exists(nativeExe)
+            ? nativeExe
+            : File.Exists(window) ? window : web;
         if (!o.Update) // an update keeps the shortcuts and the Windows uninstall entry it already has
         {
             foreach (var folder in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.Programs })
@@ -387,7 +397,7 @@ static class Installer
         // never everything under the folder: it may hold other programs too
         // the kernel reports the real path: through a junction, subst drive or 8.3 name the folder as typed never matched
         var dirs = new[] { Path.GetFullPath(target), FinalPath(Path.GetFullPath(target)) }.Distinct(StringComparer.OrdinalIgnoreCase);
-        var ours = dirs.SelectMany(d => new[] { "VideoTranslator.exe", "voice.exe", "ui-native.exe", @"desktop-app\", @"python-rt\", @"data\env\" }.Select(p => Path.Combine(d, p))).ToArray();
+        var ours = dirs.SelectMany(d => new[] { "VideoTranslator.exe", "voice.exe", "capture.exe", "ui-native.exe", @"desktop-app\", @"python-rt\", @"data\env\" }.Select(p => Path.Combine(d, p))).ToArray();
         return Process.GetProcesses().Where(p =>
         {
             try { return p.Id != Environment.ProcessId && ImagePath(p.Id) is { } exe && ours.Any(o => exe.StartsWith(o, StringComparison.OrdinalIgnoreCase)); }

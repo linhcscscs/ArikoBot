@@ -173,20 +173,6 @@ impl BioPage {
         }
     }
 
-    fn card(cx: &App, title: SharedString) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-    }
-
     fn link_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = cx.theme();
         let (muted, line) = (theme.muted_foreground, theme.border);
@@ -252,12 +238,12 @@ impl Render for BioPage {
         let (title, intro) = self.def.as_ref().map(|d| (text(d, "title"), text(d, "intro"))).unwrap_or((empty.clone(), empty));
         let rows = self.link_rows(cx);
         let web = kit::url("/#bio");
-        let head = Self::card(cx, tx(cx, "BIO_TITLE"))
+        let head = kit::card(cx, Some(tx(cx, "BIO_TITLE")))
             .child(div().text_xs().text_color(muted).child(tx(cx, "BIO_PAGE_TITLE")))
             .child(div().child(title))
             .child(div().text_xs().text_color(muted).child(tx(cx, "BIO_INTRO")))
             .child(div().text_sm().child(intro));
-        let list = Self::card(cx, tx(cx, "BIO_LINKS")).when(rows.is_empty(), |d| d.child(div().text_sm().text_color(muted).child(tx(cx, "BIO_NO_LINKS")))).children(rows);
+        let list = kit::card(cx, Some(tx(cx, "BIO_LINKS"))).when(rows.is_empty(), |d| d.child(div().text_sm().text_color(muted).child(tx(cx, "BIO_NO_LINKS")))).children(rows);
         let actions = div()
             .flex()
             .flex_col()

@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 
 use super::comic::{parse_common, Common};
 use super::source::{clean_skills, BUILTIN_SKILLS, UserSkill};
-use crate::kit::{self, encode, file_label, from_server, request, text, tx, tx_with, Method};
+use crate::kit::{self, chip, encode, file_label, from_server, request, text, tx, tx_with, Method};
 
 /// Polling gives up after this many failed answers in a row (script.rs).
 const POLL_FAILS: u32 = 5;
@@ -236,16 +236,6 @@ pub(super) fn job_step_summary(job: &Value, cx: &App) -> String {
     }
 }
 
-pub(super) fn job_error_text(job: &Value, cx: &App) -> Option<String> {
-    let msg = from_server(
-        cx,
-        job["errorCode"].as_str(),
-        job["errorArgs"].as_array().map(Vec::as_slice),
-        job["error"].as_str().unwrap_or_default(),
-    );
-    (!msg.is_empty()).then(|| msg.to_string())
-}
-
 impl CrawlPage {
     fn start_init(&mut self, cx: &mut Context<Self>) {
         // read on every visit: the AI settings of the general tab and the saved skills may have changed meanwhile
@@ -281,21 +271,14 @@ impl CrawlPage {
             .unwrap_or_else(|| id.to_string().into())
     }
 
-    fn job_live(&self) -> bool {
-        self.job
-            .as_ref()
-            .map(|j| matches!(text(j, "status").as_ref(), "queued" | "running"))
-            .unwrap_or(false)
-    }
-
     fn busy(&self) -> bool {
-        self.sending || self.job_live()
+        self.sending || self.job.as_ref().is_some_and(kit::job_live)
     }
 
     fn apply_job(&mut self, job: Value, cx: &mut Context<Self>) {
         let status = text(&job, "status");
         if status == "error" {
-            self.error = job_error_text(&job, cx).or_else(|| Some(tx(cx, "ERROR_2").to_string()));
+            self.error = kit::job_error(&job, cx);
         } else {
             self.error = None;
         }
@@ -368,7 +351,7 @@ impl CrawlPage {
         cx.spawn(async move |this, cx| loop {
             cx.background_executor().timer(Duration::from_millis(1500)).await;
             let keep = this.update(cx, |page, cx| {
-                if page.poll_token != token || !page.job_live() {
+                if page.poll_token != token || !page.job.as_ref().is_some_and(kit::job_live) {
                     return false;
                 }
                 let job_path = format!("/api/jobs/{}", encode(&id));
@@ -463,34 +446,6 @@ impl CrawlPage {
 }
 
 impl CrawlPage {
-    fn card(&self, cx: &App, title: Option<SharedString>) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .when_some(title, |d, t| d.child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(t)))
-    }
-
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
-    }
 
     fn label(text_label: SharedString, cx: &App) -> gpui::Div {
         div().text_xs().text_color(cx.theme().muted_foreground).child(text_label)
@@ -508,7 +463,7 @@ impl CrawlPage {
             .map(|(i, id)| {
                 let id = id.clone();
                 let on = selected == id;
-                Self::chip(SharedString::from(format!("crawl-skill-{i}")), self.skill_label(&id, cx), on, cx)
+                chip(SharedString::from(format!("crawl-skill-{i}")), self.skill_label(&id, cx), on, cx)
                     .on_click(cx.listener(move |page, _, _, cx| {
                         page.skill = Some(id.clone());
                         cx.notify();
@@ -643,7 +598,7 @@ impl CrawlPage {
                 .child(div().h(px(90.)).w_full().child(Textarea::new(&self.ask_in).h(px(90.))))
                 .child(div().text_xs().text_color(muted).child(tx(cx, "USES_PROVIDER_MODEL_KEY_FROM_GENERAL")))
         });
-        self.card(cx, Some(tx(cx, "COLLECT_DATA_FROM_WEB_PAGES")))
+        kit::card(cx, Some(tx(cx, "COLLECT_DATA_FROM_WEB_PAGES")))
             .child(Self::label(tx(cx, "LINKS_READ_ONE_PER_LINE"), cx))
             .child(div().h(px(120.)).w_full().child(Textarea::new(&self.urls_in).h(px(120.))))
             .child(
@@ -688,7 +643,7 @@ impl CrawlPage {
         let theme = cx.theme();
         let (line, muted, warn) = (theme.border, theme.muted_foreground, theme.danger);
         let Some(rows) = self.rows.clone() else {
-            return self.card(cx, Some(tx(cx, "RESULT"))).child(div().text_xs().text_color(muted).child(tx(cx, "NONE_YET_2")));
+            return kit::card(cx, Some(tx(cx, "RESULT"))).child(div().text_xs().text_color(muted).child(tx(cx, "NONE_YET_2")));
         };
         let head = div()
             .flex()
@@ -767,7 +722,7 @@ impl CrawlPage {
                 row_div.into_any_element()
             })
             .collect();
-        self.card(cx, Some(tx(cx, "RESULT"))).child(head).children(items)
+        kit::card(cx, Some(tx(cx, "RESULT"))).child(head).children(items)
     }
 }
 

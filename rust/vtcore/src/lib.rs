@@ -2,6 +2,7 @@
 pub mod ai;
 pub mod cluster;
 pub mod input;
+pub mod srt;
 
 use std::ffi::{CStr, CString, c_char};
 
@@ -11,7 +12,7 @@ use std::ffi::{CStr, CString, c_char};
 pub unsafe extern "C" fn vt_chat(request: *const c_char) -> *mut c_char {
     let text = unsafe { CStr::from_ptr(request) }.to_string_lossy();
     // a panic must not cross into the caller's runtime
-    let reply = std::panic::catch_unwind(|| ai::handle(&text)).unwrap_or_else(|_| r#"{"error":"vtcore failed"}"#.into());
+    let reply = std::panic::catch_unwind(|| ai::handle(&text)).unwrap_or_else(|_| r#"{"error":"vtcore failed","code":"VTCORE_FAILED"}"#.into());
     CString::new(reply).unwrap_or_default().into_raw()
 }
 
@@ -130,6 +131,28 @@ pub unsafe extern "C" fn vt_cluster(data: *const f64, n: usize, dim: usize, k: u
     0
 }
 
+/// # Safety
+/// `text` is a NUL-terminated UTF-8 SRT text. Result is freed with `vt_srt_free`.
+/// Returns a JSON string `[[start, end, text], ...]` — one source of truth for SRT parsing across Python and C#.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vt_srt_parse(text: *const c_char) -> *mut c_char {
+    if text.is_null() {
+        return CString::new("[]").unwrap_or_default().into_raw();
+    }
+    let input = unsafe { CStr::from_ptr(text) }.to_string_lossy();
+    let json = std::panic::catch_unwind(|| srt::parse_json(&input)).unwrap_or_else(|_| "[]".into());
+    CString::new(json).unwrap_or_else(|_| CString::new("[]").unwrap()).into_raw()
+}
+
+/// # Safety
+/// `reply` came from `vt_srt_parse` and is freed once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn vt_srt_free(reply: *mut c_char) {
+    if !reply.is_null() {
+        drop(unsafe { CString::from_raw(reply) });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,6 +214,19 @@ mod tests {
             let fmt = vt_image_format(big_jpg.as_ptr(), big_jpg.len(), 0);
             assert_eq!(CStr::from_ptr(fmt).to_str().unwrap(), "jpg");
             assert_eq!(vt_is_image(big_jpg.as_ptr(), big_jpg.len(), c".jpg".as_ptr(), 0), 1);
+
+            // SRT parsing through the FFI boundary
+            let srt = c"1\n00:00:01,500 --> 00:00:03,250\nhello\nworld\n\n2\n0:0:4,0 --> 0:0:5,0\nx\n";
+            let p = vt_srt_parse(srt.as_ptr() as *const c_char);
+            let json = CStr::from_ptr(p).to_str().unwrap();
+            assert!(json.contains("1.5"));
+            assert!(json.contains("hello"));
+            vt_srt_free(p);
+
+            // null input returns empty array
+            let p = vt_srt_parse(std::ptr::null());
+            assert_eq!(CStr::from_ptr(p).to_str().unwrap(), "[]");
+            vt_srt_free(p);
         }
     }
 }

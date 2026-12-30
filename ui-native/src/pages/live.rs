@@ -23,14 +23,12 @@ use gpui_component::{
 use serde_json::{json, Value};
 
 use crate::capture::{self, LiveSource, Segmenter, SourceKind, Speaker};
-use crate::kit::{self, request, request_post_bytes, said, tx, tx_with, Method};
+use crate::kit::{self, request, request_post_bytes, said, tx, tx_with, Method, HIDDEN};
 use crate::media::Tracker;
 use crate::pages::changer;
 use crate::pages::settings::PROVIDERS;
 use crate::pages::source::{self, CommonSettings, LANGS};
 
-/// A page the menu has left is not drawn: the listening session stops once this long has passed.
-const HIDDEN: Duration = Duration::from_secs(7);
 /// The shared preference of the web page (spec §6: same JSON schema, both interfaces read one pref).
 const PREF_KEY: &str = "vt-live";
 /// LiveVoicePage.jsx:54 keeps the last hundred sentences.
@@ -539,20 +537,6 @@ impl LivePage {
 
     // ----------------------------------------------------------------- render
 
-    fn card(&self, title: SharedString, cx: &App) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-    }
-
     fn hint(text: impl IntoElement, cx: &App) -> gpui::Div {
         div().text_sm().text_color(cx.theme().muted_foreground).child(text)
     }
@@ -667,8 +651,7 @@ impl Render for LivePage {
             )
             .collect();
 
-        let settings_card = self
-            .card(tx(cx, "LISTEN_AND_TRANSLATE"), cx)
+        let settings_card = kit::card(cx, Some(tx(cx, "LISTEN_AND_TRANSLATE")))
             .child(
                 div()
                     .flex()
@@ -793,7 +776,7 @@ impl Render for LivePage {
                 }))
                 .into_any_element()
         };
-        let out_card = self.card(tx(cx, "TRANSLATION"), cx).child(out_body);
+        let out_card = kit::card(cx, Some(tx(cx, "TRANSLATION"))).child(out_body);
 
         div().flex().flex_col().gap_4().child(settings_card).child(out_card).into_any_element()
     }

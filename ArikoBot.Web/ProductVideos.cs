@@ -181,11 +181,23 @@ public static class ProductVideo
         return args;
     }
 
-    /// <summary>Cue times of the script reader's .srt, in order.</summary>
+    /// <summary>Cue times of the script reader's .srt, in order. Delegates to rust/vtcore for parsing — one source of truth.</summary>
     public static List<(double Start, double End)> Cues(string srt)
     {
-        static double T(Match m, int at) => int.Parse(m.Groups[at].Value) * 3600 + int.Parse(m.Groups[at + 1].Value) * 60 + int.Parse(m.Groups[at + 2].Value) + int.Parse(m.Groups[at + 3].Value) / 1000.0;
-        return [.. Regex.Matches(srt, @"(\d+):(\d\d):(\d\d)[,.](\d{3})\s*-->\s*(\d+):(\d\d):(\d\d)[,.](\d{3})", RegexOptions.None, Rx).Select(m => (T(m, 1), T(m, 5)))];
+        var parsed = VtCore.ParseSrt(srt);
+        var cues = new List<(double Start, double End)>();
+        foreach (var entry in parsed)
+        {
+            if (entry is not System.Text.Json.Nodes.JsonArray arr || arr.Count < 2) continue;
+            try
+            {
+                var start = (double)arr[0]!.AsValue();
+                var end = (double)arr[1]!.AsValue();
+                if (end > start) cues.Add((start, end));
+            }
+            catch (InvalidCastException) { }
+        }
+        return cues;
     }
 
     // ---- pictures a product page names ----

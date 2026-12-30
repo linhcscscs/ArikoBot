@@ -4,9 +4,15 @@
 
 ## Cài đặt nhanh (Windows)
 
-1. Tải [VideoTranslator-WebSetup.exe](https://github.com/linhcscscs/ArikoBot/raw/installer/VideoTranslator-WebSetup.exe) (hoặc tải trọn gói tại trang [Releases](https://github.com/linhcscscs/ArikoBot/releases)).
-2. Chạy trình cài đặt, chọn thư mục lưu ứng dụng, thư mục xuất và thư mục nhập (nhấn Enter để giữ mặc định).
-3. Mở **Ariko Bot** (cửa sổ riêng) hoặc **Ariko Bot (Web)** (trình duyệt tại `http://127.0.0.1:5000`).
+Chọn 1 trong 2 bản cài đặt (dùng chung dữ liệu và cài đặt):
+
+- **Bản Chuẩn (Electron):** tải [ArikoBot-WebSetup.exe](https://github.com/linhcscscs/ArikoBot/raw/installer/ArikoBot-WebSetup.exe) — đầy đủ giao diện web & cửa sổ Electron.
+- **Bản Rust Native (gọn nhẹ):** tải [ArikoBot-Rust-Setup.exe](https://github.com/linhcscscs/ArikoBot/raw/installer/ArikoBot-Rust-Setup.exe) — dùng cửa sổ Rust GPUI (`ui-native.exe`) + quay/chụp màn hình cục bộ (`capture.exe`), bỏ qua Electron để nhẹ máy hơn.
+- Hoặc tải trọn gói thủ công tại trang [Releases](https://github.com/linhcscscs/ArikoBot/releases).
+
+Sau khi tải:
+1. Chạy trình cài đặt, chọn thư mục lưu ứng dụng, thư mục xuất và thư mục nhập (nhấn Enter để giữ mặc định).
+2. Mở **Ariko Bot** (cửa sổ riêng / Rust Native) hoặc **Ariko Bot (Web)** (trình duyệt tại `http://127.0.0.1:5000`).
 
 Lần đầu dùng từng ngôn ngữ, ứng dụng tự tải model nhỏ cần thiết. Các thành phần nặng như **GPU NVIDIA**, **đọc chữ trên hình (OCR)**, **đọc truyện (manga)**, **tách nhạc nền**, **LaMa**, **XTTS** và **VieNeu** là phần tải thêm — chỉ tải khi bạn mở tính năng cần tới.
 

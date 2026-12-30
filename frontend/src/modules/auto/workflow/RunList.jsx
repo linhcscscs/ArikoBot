@@ -1,6 +1,7 @@
 /* What the server did: one line per run, opened to show each block's result. */
 import { tx, fromServer, named } from '../../../i18n/core.js';
 import { T } from '../../../lib/workflow.js';
+import { when } from '../../../lib/format.js';
 
 const MARK = { queued: '…', running: '…', ok: '✓', error: '✕', skipped: '–' };
 const WHY = { manual: tx('MANUAL'), schedule: tx('SCHEDULED'), webhook: 'webhook', folder: tx('NEW_FILE'), channel: tx('CHANNEL_WATCH') };
@@ -19,7 +20,7 @@ export default function RunList({ runs, nodes, onStop }) {
     <h3>{tx('RUN_HISTORY')}</h3>
     {!runs.length && <p className="hint">{tx('NO_RUNS_YET')}</p>}
     {runs.map(r => { const err = runError(r); return <details key={r.id} className={'wf-run ' + r.status}>
-      <summary>{MARK[r.status]} {new Date(r.started).toLocaleString(document.documentElement.lang || 'vi')} <span>{WHY[r.trigger]}</span>
+      <summary>{MARK[r.status]} {when(r.started)} <span>{WHY[r.trigger]}</span>
         {(r.status === 'running' || r.status === 'queued') && <button type="button" className="btn" onClick={e => { e.preventDefault(); onStop(r.id); }}>{tx('STOP')}</button>}</summary>
       {err && <div className="res err">{err}</div>}
       {Object.entries(r.nodes || {}).map(([id, n]) => { const nErr = fromServer(n.errorCode, n.errorArgs, n.error); return <div key={id}>

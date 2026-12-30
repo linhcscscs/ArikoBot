@@ -1,8 +1,9 @@
 /* Trang link (link in bio): the user edits one page of links; buildBio (lib/bio.js) turns it into ONE static index.html to host anywhere. */
 import { tx, named } from '../../i18n/core.js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAsyncList } from '../../hooks/useAsyncList.js';
 import { api } from '../../lib/api.js';
-import { Card, Field, Select, Text, Area, Check, Msg } from '../../components/ui.jsx';
+import { Area, Button, Card, Check, Empty, ErrorBanner, Field, Msg, Select, Text, Toolbar } from '../../components/ui.jsx';
 import { DEFAULT, LOOKS, MAX_AVATAR, MAX_THUMB, buildBio, contrast, dataImage, isColor, safeUrl, textOn } from '../../lib/bio.js';
 
 /* a picture from this machine, decoded and drawn again as a small raster, so what is stored is a real image whatever the file claimed to be */
@@ -31,21 +32,28 @@ const host = url => { try { return new URL(url).hostname.replace(/^www\./, ''); 
 export default function BioPage({ active }) {
   const [def, setDef] = useState(DEFAULT);
   const [paste, setPaste] = useState('');
-  const [products, setProducts] = useState(null); // null: the product book is not there, the picker stays hidden
+  const { items: fromBook } = useAsyncList('/api/products', { active }); // null until read, and after a refusal: the picker stays hidden either way
+  const products = useMemo(() => Array.isArray(fromBook) ? fromBook.filter(x => safeUrl(x.url)) : null, [fromBook]); // null: the product book is not there, the picker stays hidden
   const [pick, setPick] = useState('');
   const [msg, setMsg] = useState(null);
+  const [loadErr, setLoadErr] = useState('');
   const [badPaste, setBadPaste] = useState(false); // said under the box, not by the Save button far below
   const loaded = useRef(false), was = useRef(undefined);
   const fail = e => setMsg({ text: e.message });
   const set = k => value => setDef(o => ({ ...o, [k]: value }));
   const html = useMemo(() => buildBio(def), [def]);
 
+  const loadBio = useCallback(() => {
+    setLoadErr('');
+    api('/api/bio').then(saved => { was.current = JSON.stringify(saved); if (saved) setDef({ ...DEFAULT(), ...saved }); }).catch(e => { loaded.current = false; setLoadErr(e.message); });
+  }, []);
+
+  // the page itself is not a list: it fills a form, and an empty page reads as "never loaded", so it is asked here once per visit
   useEffect(() => {
     if (!active) return;
     // once: coming back to the page must not throw away what was typed and not saved yet
-    if (!loaded.current) { loaded.current = true; api('/api/bio').then(saved => { was.current = JSON.stringify(saved); if (saved) setDef({ ...DEFAULT(), ...saved }); }).catch(e => { loaded.current = false; fail(e); }); }
-    api('/api/products').then(p => setProducts(Array.isArray(p) ? p.filter(x => safeUrl(x.url)) : null)).catch(() => setProducts(null));
-  }, [active]);
+    if (!loaded.current) { loaded.current = true; loadBio(); }
+  }, [active, loadBio]);
 
   const setLink = (i, patch) => setDef(o => ({ ...o, links: o.links.map((l, j) => j === i ? { ...l, ...patch } : l) }));
   const move = (i, d) => setDef(o => { const a = [...o.links], j = i + d; if (j < 0 || j >= a.length) return o; [a[i], a[j]] = [a[j], a[i]]; return { ...o, links: a }; });
@@ -75,16 +83,17 @@ export default function BioPage({ active }) {
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const accent = isColor(def.accent) ? def.accent : '#0a7a5a';
+  const accent = isColor(def.accent) ? def.accent : DEFAULT().accent;
   const uses = def.look === 'accent' || def.look === 'large';
 
   return <>
     <Card title={tx('BIO_TITLE')}>
+      <ErrorBanner error={loadErr} onRetry={() => { loaded.current = true; loadBio(); }} />
       <Field label={tx('BIO_PAGE_TITLE')}><Text id="bio-title" maxLength="120" value={def.title} onChange={set('title')} /></Field>
       <label className="f" htmlFor="bio-intro">{tx('BIO_INTRO')}</label><Area id="bio-intro" rows="2" maxLength="500" value={def.intro} onChange={set('intro')} />
       <label className="f" htmlFor="bio-avatar">{tx('BIO_AVATAR')}</label>
       <input id="bio-avatar" type="file" accept="image/*" onChange={e => { image(e.target.files[0], 256, MAX_AVATAR, set('avatar')); e.target.value = ''; }} />
-      {def.avatar && <p><img src={def.avatar} alt="" width="64" height="64" style={{ borderRadius: '50%', objectFit: 'cover' }} /> <button type="button" className="pick" onClick={() => set('avatar')('')}>{tx('BIO_REMOVE_PICTURE')}</button></p>}
+      {def.avatar && <p><img src={def.avatar} alt="" width="64" height="64" style={{ borderRadius: '50%', objectFit: 'cover' }} /> <Button size="sm" onClick={() => set('avatar')('')}>{tx('BIO_REMOVE_PICTURE')}</Button></p>}
       <div className="grid" style={{ marginTop: 12 }}>
         <Field label={tx('BIO_LOOK')}><Select id="bio-look" value={def.look} onChange={set('look')}
           options={LOOKS.map(l => [l, tx({ light: 'BIO_LOOK_LIGHT', dark: 'BIO_LOOK_DARK', accent: 'BIO_LOOK_ACCENT', large: 'BIO_LOOK_LARGE' }[l])])} /></Field>
@@ -99,14 +108,14 @@ export default function BioPage({ active }) {
       <label className="f" htmlFor="bio-paste">{tx('BIO_ADD_LINK')}</label>
       <div className="pathrow">
         <Text id="bio-paste" type="url" value={paste} onChange={v => { setPaste(v); setBadPaste(false); }} aria-invalid={badPaste} placeholder="https://…" onKeyDown={e => e.key === 'Enter' && addPasted()} />
-        <button type="button" className="pick" id="bio-add" onClick={addPasted}>{tx('BIO_ADD')}</button>
+        <Button size="sm" id="bio-add" onClick={addPasted}>{tx('BIO_ADD')}</Button>
       </div>
       {badPaste && <p className="warn" id="bio-paste-bad" role="alert">{tx('BIO_BAD_URL')}</p>}
       {products?.length > 0 && <div className="pathrow" style={{ marginTop: 10 }}>
         <Select aria-label={tx('BIO_FROM_PRODUCTS')} translate="no" value={pick || products[0].id} onChange={setPick} options={products.map(p => [p.id, p.name])} />
-        <button type="button" className="pick" onClick={addProduct}>{tx('BIO_FROM_PRODUCTS')}</button>
+        <Button size="sm" onClick={addProduct}>{tx('BIO_FROM_PRODUCTS')}</Button>
       </div>}
-      {def.links.length === 0 && <p className="hint">{tx('BIO_NO_LINKS')}</p>}
+      {def.links.length === 0 && <Empty>{tx('BIO_NO_LINKS')}</Empty>}
       {def.links.map((l, i) => { const of = x => named(x, tx('BIO_LINK_N', i + 1)); return <fieldset key={i} style={{ marginTop: 12, border: '1px solid var(--line)', borderRadius: 8, padding: 12 }}>
         <legend>{tx('BIO_LINK_N', i + 1)}</legend>
         <div className="grid">
@@ -116,23 +125,23 @@ export default function BioPage({ active }) {
         </div>
         {l.url && !safeUrl(l.url) && <p className="warn">{tx('BIO_BAD_URL')}</p>}
         <Field label={tx('BIO_THUMB')}><input type="file" accept="image/*" aria-label={of(tx('BIO_THUMB'))} onChange={e => { image(e.target.files[0], 80, MAX_THUMB, u => setLink(i, { image: u })); e.target.value = ''; }} /></Field>
-        {l.image && <p><img src={l.image} alt="" width="40" height="40" style={{ borderRadius: 8, objectFit: 'cover' }} /> <button type="button" className="pick" aria-label={of(tx('BIO_REMOVE_PICTURE'))} onClick={() => setLink(i, { image: '' })}>{tx('BIO_REMOVE_PICTURE')}</button></p>}
-        <div className="checks" style={{ marginTop: 10, alignItems: 'center' }}>
+        {l.image && <p><img src={l.image} alt="" width="40" height="40" style={{ borderRadius: 8, objectFit: 'cover' }} /> <Button size="sm" aria-label={of(tx('BIO_REMOVE_PICTURE'))} onClick={() => setLink(i, { image: '' })}>{tx('BIO_REMOVE_PICTURE')}</Button></p>}
+        <Toolbar style={{ marginTop: 10 }} left={<>
           <Check checked={l.on !== false} aria-label={of(tx('BIO_ON'))} onChange={v => setLink(i, { on: v })}>{tx('BIO_ON')}</Check>
-          <button type="button" className="pick" disabled={i === 0} aria-label={of(tx('BIO_UP'))} onClick={() => move(i, -1)}>{tx('BIO_UP')}</button>
-          <button type="button" className="pick" disabled={i === def.links.length - 1} aria-label={of(tx('BIO_DOWN'))} onClick={() => move(i, 1)}>{tx('BIO_DOWN')}</button>
-          <button type="button" className="pick" aria-label={of(tx('BIO_REMOVE'))} onClick={() => drop(i)}>{tx('BIO_REMOVE')}</button>
-        </div>
+          <Button size="sm" disabled={i === 0} aria-label={of(tx('BIO_UP'))} onClick={() => move(i, -1)}>{tx('BIO_UP')}</Button>
+          <Button size="sm" disabled={i === def.links.length - 1} aria-label={of(tx('BIO_DOWN'))} onClick={() => move(i, 1)}>{tx('BIO_DOWN')}</Button>
+          <Button size="sm" variant="danger" aria-label={of(tx('BIO_REMOVE'))} onClick={() => drop(i)}>{tx('BIO_REMOVE')}</Button>
+        </>} />
       </fieldset>; })}
     </Card>
 
     <Card title={tx('BIO_PREVIEW')}>
-      <iframe title={tx('BIO_PREVIEW')} sandbox="" srcDoc={html} style={{ width: '100%', maxWidth: 420, height: 560, border: '1px solid var(--line)', borderRadius: 8, background: '#fff', display: 'block' }} />
-      <div className="pathrow" style={{ marginTop: 12, flexWrap: 'wrap' }}>
-        <button type="button" className="go" id="bio-save" onClick={save}>{tx('BIO_SAVE')}</button>
-        <button type="button" className="pick" id="bio-folder" onClick={toFolder}>{tx('BIO_SAVE_FOLDER')}</button>
-        <button type="button" className="pick" id="bio-download" onClick={download}>{tx('BIO_DOWNLOAD')}</button>
-      </div>
+      <iframe title={tx('BIO_PREVIEW')} sandbox="" srcDoc={html} style={{ width: '100%', maxWidth: 420, height: 560, border: '1px solid var(--line)', borderRadius: 8, background: 'var(--panel)', display: 'block' }} />
+      <Toolbar style={{ marginTop: 12 }} left={<>
+        <Button variant="primary" id="bio-save" onClick={save}>{tx('BIO_SAVE')}</Button>
+        <Button size="sm" id="bio-folder" onClick={toFolder}>{tx('BIO_SAVE_FOLDER')}</Button>
+        <Button size="sm" id="bio-download" onClick={download}>{tx('BIO_DOWNLOAD')}</Button>
+      </>} />
       <Msg msg={msg} />
       <p className="hint">{tx('BIO_HINT')}</p>
     </Card>

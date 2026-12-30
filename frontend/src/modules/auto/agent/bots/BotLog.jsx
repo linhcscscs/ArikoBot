@@ -2,6 +2,7 @@
 import { tx } from '../../../../i18n/core.js';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../../lib/api.js';
+import { when } from '../../../../lib/format.js';
 
 const LEVEL = { admin: () => 'Admin', user: () => tx('USER_LEVEL'), stranger: () => tx('BOT_STRANGER') };
 const RESULT = { ok: 'BOT_RESULT_OK', refused: 'BOT_RESULT_REFUSED', failed: 'BOT_RESULT_FAILED', unknown: 'BOT_RESULT_UNKNOWN' };
@@ -18,7 +19,7 @@ export default function BotLog({ id }) {
     {rows && (rows.length === 0 ? <p className="hint">{tx('NOTHING_YET')}</p>
       : <table className="lt bot-log"><thead><tr><th>{tx('BOT_AT')}</th><th>{tx('BOT_WHO')}</th><th>{tx('LEVEL')}</th><th>{tx('BOT_COMMAND')}</th><th>{tx('RESULT')}</th></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={i}>
-          <td className="when">{new Date(r.at).toLocaleString(document.documentElement.lang || 'vi')}</td>
+          <td className="when">{when(r.at)}</td>
           <td><span translate="no">{r.name}</span>{r.name && ' · '}<span className="hint">{r.who}</span></td>
           <td>{(LEVEL[r.level] || (() => r.level))()}</td>
           <td className="what" translate="no">{r.what || <span className="hint">{tx('BOT_A_MESSAGE_NOT_KEPT')}</span>}</td>

@@ -4,7 +4,7 @@
 import { tx, fromServer } from '../i18n/core.js';
 import { useId } from 'react';
 import { missing, useModules } from '../lib/needs.js';
-import { NeedOffer } from '../modules/system/settings/NeedModule.jsx';
+import { NeedOffer } from '../shell/overlays/NeedModule.jsx';
 import './NeedGate.css';
 
 export default function NeedGate({ needs, children }) {

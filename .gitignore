@@ -21,19 +21,50 @@ bin/
 obj/
 exports/
 /voices/
-logs/
-*.log
-*.err
-TestResults/
-coverage/
 
-frontend/node_modules/
-desktop/node_modules/
-rust/target/
-ui-native/target/
-/global.json
+# Graphify (tools/build-all.ps1 -Graph rebuilds these)
 .tools/
+graphify-out/*
+!graphify-out/GRAPH_REPORT.md
+frontend/node_modules/
+
+desktop/node_modules/
+
+# third-party Claude skills: track the 10 standalone directories on private ArikoBotDev, ignore Windows junctions to .agents/skills/*
+.claude/skills/*
+!.claude/skills/apply-design-system/
+!.claude/skills/audit-design-system/
+!.claude/skills/create-voice/
+!.claude/skills/figma-generate-design/
+!.claude/skills/figma-generate-library/
+!.claude/skills/figma-use/
+!.claude/skills/fix-design-system-finding/
+!.claude/skills/frontend-design/
+!.claude/skills/rad-spacing/
+!.claude/skills/sync-figma-token/
+
+ui-native/target/
+# written while building (pins the SDK on one machine), never committed
+/global.json
 .scratch/
 
 # the one DLL shipped on purpose (a global *.dll rule would hide it)
 !third_party/fribidi/*.dll
+!tests/data/
+
+# agent skills & lockfile (tracked on private ArikoBotDev; blocked on public ArikoBot via public-gate.ps1)
+
+# agent-scheduler live DB state (kept ignored: scheduler.mjs writes during runs; tracking would dirty the tree and block integrate.mjs auto-merge)
+agent-scheduler/state.db
+agent-scheduler/state.db-wal
+agent-scheduler/state.db-shm
+
+# runtime logs, build/coverage artifacts & local Claude state
+logs/
+*.log
+*.err
+rust/target/
+TestResults/
+coverage/
+.claude/settings.local.json
+.claude/worktrees/

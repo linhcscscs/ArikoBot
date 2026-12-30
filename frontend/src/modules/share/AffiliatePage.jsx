@@ -1,6 +1,6 @@
 import { tx } from '../../i18n/core.js';
 import { useCallback, useEffect, useState } from 'react';
-import { useApp } from '../../context.jsx';
+import { useApp } from '../../state/AppContext.jsx';
 import { api } from '../../lib/api.js';
 import { Card, Field, Select, Text, Msg } from '../../components/ui.jsx';
 import { PLATFORMS, affiliateLink, withLink } from './social.js';

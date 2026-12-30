@@ -13,7 +13,7 @@ public record UpdateSettings(bool Auto = false, string Token = "", double Days =
 
 /// <summary>
 /// Looks at the latest GitHub Release, downloads only the modules whose content changed and hands them to
-/// VideoTranslator-Setup.exe /UPDATE, which swaps the files once this program has stopped.
+/// ArikoBot-Setup.exe /UPDATE, which swaps the files once this program has stopped.
 /// </summary>
 public class Updater(JobRunner runner, SetupService setup, IDataProtectionProvider dp, IHostApplicationLifetime host, IConfiguration cfg, ILogger<Updater> log) : BackgroundService
 {
@@ -162,7 +162,7 @@ public class Updater(JobRunner runner, SetupService setup, IDataProtectionProvid
             Released = release.GetProperty("published_at").GetDateTimeOffset();
             assets = release.GetProperty("assets").EnumerateArray()
                 // exact names only: a release can never make us write outside the download folder
-                .Where(a => Regex.IsMatch(a.GetProperty("name").GetString()!, @"^(release\.json|VideoTranslator-Setup\.exe|[a-z]{1,20}\.zip\.\d{3})$"))
+                .Where(a => Regex.IsMatch(a.GetProperty("name").GetString()!, @"^(release\.json|(ArikoBot|VideoTranslator)-Setup\.exe|[a-z]{1,20}\.zip\.\d{3})$"))
                 .ToDictionary(a => a.GetProperty("name").GetString()!, a => (a.GetProperty("url").GetString()!, a.GetProperty("size").GetInt64(),
                     a.TryGetProperty("digest", out var d) ? d.GetString() ?? "" : ""));
             var installed = Installed;
@@ -195,10 +195,13 @@ public class Updater(JobRunner runner, SetupService setup, IDataProtectionProvid
 
     /// <summary>The modules just found are those downloaded before, with the same content and files, and every downloaded file
     /// (their parts, release.json, the Setup) has the same sha256 digest in both asset lists: a tag published again with other files is not it.</summary>
+    static string SetupAsset(Dictionary<string, (string Url, long Size, string Sha)> a) =>
+        a.ContainsKey("ArikoBot-Setup.exe") ? "ArikoBot-Setup.exe" : "VideoTranslator-Setup.exe";
+
     bool Same(ReleaseManifest? before, string[] had, Dictionary<string, (string Url, long Size, string Sha)>? hadAssets) =>
         before is not null && latest is not null && hadAssets is not null && Changed.Length > 0 && Changed.All(had.Contains)
         && had.All(m => before.Modules.TryGetValue(m, out var a) && latest.Modules.TryGetValue(m, out var b) && a.Hash == b.Hash && a.Files.SequenceEqual(b.Files))
-        && had.SelectMany(m => before.Modules[m].Files).Append("release.json").Append("VideoTranslator-Setup.exe")
+        && had.SelectMany(m => before.Modules[m].Files).Append("release.json").Append(SetupAsset(assets))
             .All(f => hadAssets.TryGetValue(f, out var x) && assets.TryGetValue(f, out var y) && x.Sha.StartsWith("sha256:") && x.Sha == y.Sha);
 
     string Folder => Path.Combine(runner.DataDir, "update", Regex.Replace(Latest ?? "latest", @"[^\w.\-]", "_"));
@@ -239,7 +242,7 @@ public class Updater(JobRunner runner, SetupService setup, IDataProtectionProvid
         try
         {
             State = "downloading"; Percent = 0; MessageInfo = new("");
-            var names = new List<string> { "release.json", "VideoTranslator-Setup.exe" };
+            var names = new List<string> { "release.json", SetupAsset(assets) };
             names.AddRange(Changed.SelectMany(m => latest.Modules[m].Files));
             // Setup extracts every package lying beside it: nothing but this update may be there
             if (Directory.Exists(Folder))
@@ -254,7 +257,8 @@ public class Updater(JobRunner runner, SetupService setup, IDataProtectionProvid
     /// <summary>Starts the installer on the downloaded files and stops this program.</summary>
     public void Apply()
     {
-        var exe = Path.Combine(Folder, "VideoTranslator-Setup.exe");
+        var exe = Path.Combine(Folder, "ArikoBot-Setup.exe");
+        if (!File.Exists(exe)) exe = Path.Combine(Folder, "VideoTranslator-Setup.exe");
         lock (gate) // a second "apply" (double click, the page and the Rust window) finds "applying" and gets 409: one Setup only
         {
             if (State != "ready" || !File.Exists(exe)) throw new InvalidOperationException("Chưa có bản tải về").With("NO_DOWNLOAD_AVAILABLE");

@@ -20,11 +20,27 @@ public class Channel
     public DateTimeOffset? LastChecked { get; set; }
     public bool Primed { get; set; }         // a check went through once: what existed then is never acted on
     public int Failures { get; set; }
-    public string? Error { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ErrorCode { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string[]? ErrorArgs { get; set; }
+    I18nText? _error;
+    [JsonIgnore] public I18nText? ErrorInfo { get => _error; set => _error = value; }
+    public string? Error
+    {
+        get => _error?.Text;
+        set => _error = value is null ? null : new(value, _error?.Code, _error?.Args);
+    }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ErrorCode
+    {
+        get => _error?.Code;
+        set => _error = value is null && _error is null ? null : new(_error?.Text ?? "", value, _error?.Args);
+    }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? ErrorArgs
+    {
+        get => _error?.Args;
+        set => _error = value is null && _error is null ? null : new(_error?.Text ?? "", _error?.Code, value);
+    }
     public List<string> Seen { get; set; } = []; // video ids (or links), newest first
-    public void SetError(I18nText? t) { Error = t?.Text; ErrorCode = t?.Code; ErrorArgs = t?.Args; }
+    public void SetError(I18nText? t) => _error = t;
 }
 
 public class ChannelVideo
@@ -36,10 +52,26 @@ public class ChannelVideo
     public DateTimeOffset Found { get; set; }
     public string? Job { get; set; }  // download job
     public string? Run { get; set; }  // workflow run
-    public string? Error { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ErrorCode { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string[]? ErrorArgs { get; set; }
-    public void SetError(I18nText t) { Error = t.Text; ErrorCode = t.Code; ErrorArgs = t.Args; }
+    I18nText? _error;
+    [JsonIgnore] public I18nText? ErrorInfo { get => _error; set => _error = value; }
+    public string? Error
+    {
+        get => _error?.Text;
+        set => _error = value is null ? null : new(value, _error?.Code, _error?.Args);
+    }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ErrorCode
+    {
+        get => _error?.Code;
+        set => _error = value is null && _error is null ? null : new(_error?.Text ?? "", value, _error?.Args);
+    }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? ErrorArgs
+    {
+        get => _error?.Args;
+        set => _error = value is null && _error is null ? null : new(_error?.Text ?? "", _error?.Code, value);
+    }
+    public void SetError(I18nText t) => _error = t;
 }
 
 /// <summary>

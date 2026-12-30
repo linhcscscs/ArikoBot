@@ -19,10 +19,26 @@ public class PostStats
     public int Fails { get; set; }                   // errors in a row, for the back-off
     public string State { get; set; } = "";          // "" | ok | reconnect | permission | gone | error
     public string? Missing { get; set; }             // the permission whose numbers are missing from a partial read
-    public string? Error { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ErrorCode { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string[]? ErrorArgs { get; set; }
-    public void SetError(I18nText? t) { Error = t?.Text; ErrorCode = t?.Code; ErrorArgs = t?.Args; }
+    I18nText? _error;
+    [JsonIgnore] public I18nText? ErrorInfo { get => _error; set => _error = value; }
+    public string? Error
+    {
+        get => _error?.Text;
+        set => _error = value is null ? null : new(value, _error?.Code, _error?.Args);
+    }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ErrorCode
+    {
+        get => _error?.Code;
+        set => _error = value is null && _error is null ? null : new(_error?.Text ?? "", value, _error?.Args);
+    }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? ErrorArgs
+    {
+        get => _error?.Args;
+        set => _error = value is null && _error is null ? null : new(_error?.Text ?? "", _error?.Code, value);
+    }
+    public void SetError(I18nText? t) => _error = t;
 }
 
 /// <summary>social/stats.json: the switch, the readings per post id, and the pause a platform asked for.</summary>

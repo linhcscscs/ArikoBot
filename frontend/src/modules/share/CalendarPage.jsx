@@ -1,23 +1,26 @@
 /* Lịch nội dung: the posts of every connected account on a month or week grid.
    Times are in the machine's zone. Moving a post uses POST /api/calendar/posts/{id}/move; only a scheduled post can move. */
 import { tx, glue, named, listed } from '../../i18n/core.js';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useApp } from '../../context.jsx';
-import { api } from '../../lib/api.js';
-import { Card, Select, Text, Msg } from '../../components/ui.jsx';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useApp } from '../../state/AppContext.jsx';
+import { useAsyncList } from '../../hooks/useAsyncList.js';
+import { Button, Card, Empty, ErrorBanner, Msg, Select, StatusBadge, Text, Toolbar } from '../../components/ui.jsx';
+import { I, Icon } from '../../shell/Icon.jsx';
 import { addDays, atDay, clashes, dayKey, gaps, groupByDay, monthGrid, sameDay, toInput, usualPlatforms, weekDays, DAY } from '../../lib/calendar.js';
 import { PLATFORMS, postCoded, useOtherMachines } from './social.js';
+import { lang, when } from '../../lib/format.js';
 import ExcelBar from '../../components/ExcelBar.jsx';
 import './calendar.css';
 
 const MARK = { youtube: 'YT', facebook: 'FB', instagram: 'IG', threads: 'TH' };
-const ICON = { scheduled: '⏰', uploading: '⇧', done: '✓', error: '✕', missed: '!' };
+const ICON_PATH = { scheduled: I.info, uploading: I.upload, done: I.check, error: I.close, missed: I.alert };
+const TONE = { scheduled: 'run', uploading: 'run', done: 'ok', error: 'err', missed: 'warn' };
 const STATE = () => ({ scheduled: tx('SCHEDULED_2'), uploading: tx('POSTING'), done: tx('POSTED'), error: tx('ERROR_2'), missed: tx('OVERDUE_APP_WAS_OFF') });
-const lang = () => document.documentElement.lang || 'vi';
 const hhmm = p => new Date(p.publishAt).toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit' });
 // a post in a button's name: two buttons of the day's list say which post they act on
 const about = p => `${hhmm(p)} ${PLATFORMS[p.platform] || p.platform} ${p.title || ''}`.trim();
 const riskText = p => p.sessionRisk ? tx(p.sessionRisk === 'reconnect' ? 'SESSION_RISK_RECONNECT' : 'SESSION_RISK_EXPIRES') : '';
+const EMPTY = []; // the same empty list every render, so the memos below do not start over
 
 export default function CalendarPage({ active }) {
   const { go, patchDraft } = useApp();
@@ -26,7 +29,6 @@ export default function CalendarPage({ active }) {
   const [cursor, setCursor] = useState(today);
   const [focus, setFocus] = useState(today);
   const [picked, setPicked] = useState(null); // the day whose list is open
-  const [posts, setPosts] = useState([]);
   const [fPlat, setFPlat] = useState('');
   const [fState, setFState] = useState('');
   const [editing, setEditing] = useState(null); // { id, value }
@@ -35,20 +37,19 @@ export default function CalendarPage({ active }) {
   const byKey = useRef(false); // focus moved by the keyboard: put the real focus there after the render
   const grid = useRef(null);
   const edited = useRef(''); // the post whose time was being edited: the focus goes back to its button
-  const asked = useRef(0);
   const others = useOtherMachines(active);
 
   const days = useMemo(() => view === 'month' ? monthGrid(cursor.getFullYear(), cursor.getMonth()) : weekDays(cursor), [view, cursor]);
   const first = +days[0], last = +addDays(days.at(-1), 1);
-  const load = useCallback(() => {
-    const now = Date.now(), from = Math.min(first, now - 30 * DAY), to = Math.max(last, now); // the 30 days before today feed the "usually posts" rule, also on a past month
-    const n = ++asked.current; // a slow answer for the month left behind must not replace the one on screen
-    return api(`/api/calendar/posts?from=${encodeURIComponent(new Date(from).toISOString())}&to=${encodeURIComponent(new Date(to).toISOString())}`)
-      .then(l => { if (n === asked.current) setPosts(l); }).catch(e => { if (n === asked.current) setMsg({ text: e.message }); });
-  }, [first, last]);
-  useEffect(() => {
+  // the 30 days before today feed the "usually posts" rule, also on a past month; the day in its keys moves that window when a page is open across midnight
+  const range = useMemo(() => {
+    const now = Date.now(), from = Math.min(first, now - 30 * DAY), to = Math.max(last, now);
+    return `/api/calendar/posts?from=${encodeURIComponent(new Date(from).toISOString())}&to=${encodeURIComponent(new Date(to).toISOString())}`;
+  }, [first, last, dayKey(today)]);
+  const { items: shownPosts, error: loadErr, reload: load } = useAsyncList(range, { active });
+  const posts = shownPosts || EMPTY;
+  useEffect(() => { // a grid left open follows a post made or moved elsewhere
     if (!active) return;
-    load();
     const t = setInterval(load, 10000);
     return () => clearInterval(t);
   }, [active, load]);
@@ -97,7 +98,7 @@ export default function CalendarPage({ active }) {
       // the same post stands at that time already: asked as the Post page asks, naming it and its time; no leaves the post where it was
       if (again || e.code !== 'POST_ALREADY_SCHEDULED' || !e.args?.[2]) return setMsg({ text: e.message });
       const [name, title, time] = e.args;
-      if (confirm(tx('POST_ALREADY_SCHEDULED', name, '\u0001', new Date(time).toLocaleString(lang())).replace('\u0001', () => title) + '\n\n' + tx('CAL_MOVE_ANYWAY'))) return await move(p, to, true);
+      if (confirm(tx('POST_ALREADY_SCHEDULED', name, '\u0001', when(time)).replace('\u0001', () => title) + '\n\n' + tx('CAL_MOVE_ANYWAY'))) return await move(p, to, true);
     } finally { setMoving(false); }
   };
   const dropped = useRef(false);
@@ -118,16 +119,20 @@ export default function CalendarPage({ active }) {
   return <>
     <Card title={tx('CAL_TITLE')}>
       {others.length > 0 && <p className="warn" role="alert" id="cal-machines">{tx('OTHER_MACHINE_SAME_DATA', listed(others))}</p>}
-      <div className="cal-bar">
-        <button type="button" className="pick" id="cal-prev" aria-label={tx('CAL_PREV')} onClick={() => step(-1)}>‹</button>
-        <button type="button" className="pick" id="cal-today" onClick={goToday}>{tx('CAL_TODAY')}</button>
-        <button type="button" className="pick" id="cal-next" aria-label={tx('CAL_NEXT')} onClick={() => step(1)}>›</button>
-        <h3 aria-live="polite">{title}</h3>
-        <button type="button" className={'pick' + (view === 'month' ? ' on' : '')} aria-pressed={view === 'month'} id="cal-month" onClick={() => setView('month')}>{tx('CAL_MONTH')}</button>
-        <button type="button" className={'pick' + (view === 'week' ? ' on' : '')} aria-pressed={view === 'week'} id="cal-week" onClick={() => setView('week')}>{tx('CAL_WEEK')}</button>
-        <span className="cal-filter"><Select id="cal-plat" aria-label={tx('PLATFORM')} value={fPlat} onChange={setFPlat} options={[['', tx('ALL_PLATFORMS')], ...Object.entries(PLATFORMS)]} />
-        <Select id="cal-state" aria-label={tx('STATUS')} value={fState} onChange={setFState} options={[['', tx('CAL_ALL_STATES')], ...Object.entries(states)]} /></span>
-      </div>
+      <ErrorBanner error={loadErr} onRetry={load} />
+      <Toolbar className="cal-bar"
+        left={<>
+          <Button size="sm" id="cal-prev" aria-label={tx('CAL_PREV')} onClick={() => step(-1)}>‹</Button>
+          <Button size="sm" id="cal-today" onClick={goToday}>{tx('CAL_TODAY')}</Button>
+          <Button size="sm" id="cal-next" aria-label={tx('CAL_NEXT')} onClick={() => step(1)}>›</Button>
+          <h3 aria-live="polite">{title}</h3>
+          <Button size="sm" className={view === 'month' ? 'on' : ''} aria-pressed={view === 'month'} id="cal-month" onClick={() => setView('month')}>{tx('CAL_MONTH')}</Button>
+          <Button size="sm" className={view === 'week' ? 'on' : ''} aria-pressed={view === 'week'} id="cal-week" onClick={() => setView('week')}>{tx('CAL_WEEK')}</Button>
+        </>}
+        right={<span className="cal-filter">
+          <Select id="cal-plat" aria-label={tx('PLATFORM')} value={fPlat} onChange={setFPlat} options={[['', tx('ALL_PLATFORMS')], ...Object.entries(PLATFORMS)]} />
+          <Select id="cal-state" aria-label={tx('STATUS')} value={fState} onChange={setFState} options={[['', tx('CAL_ALL_STATES')], ...Object.entries(states)]} />
+        </span>} />
       <p className="hint" id="cal-zone" style={{ margin: '0 0 8px' }}>{tx('CAL_ZONE', zone)}</p>
       <div ref={grid} className={'cal-grid cal-' + view} role="group" aria-label={title} onKeyDown={onKey} id="cal-grid">
         {days.slice(0, 7).map(d => <div key={'h' + d.getDay()} className="cal-head" aria-hidden="true" translate="no">{d.toLocaleDateString(lang(), { weekday: 'short' })}</div>)}
@@ -143,7 +148,9 @@ export default function CalendarPage({ active }) {
             {l.slice(0, cap).map(p => <span key={p.id} className={'cal-ent cal-s-' + p.status} draggable={p.status === 'scheduled'} title={`${hhmm(p)} · ${states[p.status] || p.status} · ${p.title}${p.sessionRisk ? ' · ' + riskText(p) : ''}`}
               onDragStart={e => { e.dataTransfer.setData('text/plain', p.id); e.dataTransfer.effectAllowed = 'move'; }}>
               <span className="tm">{hhmm(p)}</span><span className="cal-mark" title={PLATFORMS[p.platform]}>{MARK[p.platform] || p.platform}</span>
-              <span className={'cal-ico-' + p.status} aria-hidden="true">{ICON[p.status]}</span>{p.sessionRisk && <span className="warn" aria-hidden="true">⚠</span>}<span className="t" translate="no">{p.title}</span>
+              <span className={'cal-ico-' + p.status} aria-hidden="true">{ICON_PATH[p.status] && <Icon d={ICON_PATH[p.status]} size={12} />}</span>
+              {p.sessionRisk && <span className="warn" aria-hidden="true"><Icon d={I.alert} size={12} /></span>}
+              <span className="t" translate="no">{p.title}</span>
             </span>)}
             {l.length > cap && <span className="cal-more">{tx('CAL_MORE', l.length - cap)}</span>}
           </button>;
@@ -155,20 +162,20 @@ export default function CalendarPage({ active }) {
     </Card>
     {picked && <Card title={picked.toLocaleDateString(lang(), { dateStyle: 'full' })} id="cal-day-card">
       {dayPosts.length ? <ul className="cal-list">{dayPosts.map(p => <li key={p.id} id={'cal-p-' + p.id}>
-        <span className="grow"><b>{hhmm(p)}</b> <span className="cal-mark">{MARK[p.platform] || p.platform}</span> {PLATFORMS[p.platform] || p.platform} · <span className={'cal-ico-' + p.status}>{ICON[p.status]} {states[p.status] || p.status}</span>
+        <span className="grow"><b>{hhmm(p)}</b> <span className="cal-mark">{MARK[p.platform] || p.platform}</span> {PLATFORMS[p.platform] || p.platform} · <StatusBadge tone={TONE[p.status] || 'neutral'} className={'cal-ico-' + p.status}>{states[p.status] || p.status}</StatusBadge>
           <br /><span translate="no">{p.title}</span>{p.link && <> <a href={p.link} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>{tx('OPEN_POST')}</a></>}
-          {p.sessionRisk && <><br /><span className="warn">{riskText(p)}</span> <button type="button" className="pick cal-reconnect" onClick={() => go('connect')}>{tx('CONNECT_ACCOUNT')}</button></>}</span>
+          {p.sessionRisk && <><br /><span className="warn">{riskText(p)}</span> <Button size="sm" className="cal-reconnect" onClick={() => go('connect')}>{tx('CONNECT_ACCOUNT')}</Button></>}</span>
         {editing?.id === p.id ? <>
           <Text type="datetime-local" id="cal-when" autoFocus aria-label={tx('CAL_NEW_TIME')} value={editing.value} onChange={v => setEditing({ id: p.id, value: v })} />
-          <button type="button" className="pick" id="cal-save" disabled={!editing.value || moving} onClick={() => move(p, new Date(editing.value))}>{tx('SAVE')}</button>
-          <button type="button" className="pick" onClick={() => setEditing(null)}>{tx('CANCEL')}</button>
+          <Button size="sm" variant="accent" id="cal-save" disabled={!editing.value || moving} onClick={() => move(p, new Date(editing.value))}>{tx('SAVE')}</Button>
+          <Button size="sm" onClick={() => setEditing(null)}>{tx('CANCEL')}</Button>
         </> : <>
-          {p.status === 'scheduled' ? <button type="button" className="pick" id={'cal-edit-' + p.id} aria-label={named(tx('CAL_CHANGE_TIME'), about(p))} onClick={() => setEditing({ id: p.id, value: toInput(new Date(p.publishAt)) })}>{tx('CAL_CHANGE_TIME')}</button>
+          {p.status === 'scheduled' ? <Button size="sm" id={'cal-edit-' + p.id} aria-label={named(tx('CAL_CHANGE_TIME'), about(p))} onClick={() => setEditing({ id: p.id, value: toInput(new Date(p.publishAt)) })}>{tx('CAL_CHANGE_TIME')}</Button>
             : <span className="hint" style={{ margin: 0 }}>{tx('CAL_CANNOT_MOVE')}</span>}
-          <button type="button" className="pick" aria-label={named(tx('CAL_OPEN_IN_SCHEDULE'), about(p))} onClick={() => { patchDraft({ postFocus: p.id }); go('post'); }}>{tx('CAL_OPEN_IN_SCHEDULE')}</button>
+          <Button size="sm" aria-label={named(tx('CAL_OPEN_IN_SCHEDULE'), about(p))} onClick={() => { patchDraft({ postFocus: p.id }); go('post'); }}>{tx('CAL_OPEN_IN_SCHEDULE')}</Button>
         </>}
-      </li>)}</ul> : <p className="hint">{tx('CAL_NO_POSTS_DAY')}</p>}
-      <button type="button" className="pick" id="cal-add" onClick={() => { patchDraft({ postWhen: dayKey(picked) + 'T09:00' }); go('post'); }}>{tx('CAL_ADD_POST')}</button>
+      </li>)}</ul> : <Empty>{tx('CAL_NO_POSTS_DAY')}</Empty>}
+      <Button size="sm" id="cal-add" style={{ marginTop: 10 }} onClick={() => { patchDraft({ postWhen: dayKey(picked) + 'T09:00' }); go('post'); }}>{tx('CAL_ADD_POST')}</Button>
       <Msg msg={msg} />
     </Card>}
     {!picked && <Msg msg={msg} />}

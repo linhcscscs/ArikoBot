@@ -14,7 +14,7 @@ use gpui_component::{
 use serde_json::{json, Value};
 
 use super::post::{risk_code, PLATFORMS};
-use crate::kit::{self, encode, request, text, tx, tx_with, Method};
+use crate::kit::{self, chip, encode, request, text, tx, tx_with, Method};
 
 /// A local calendar day.
 pub(super) type Day = (i64, u32, u32);
@@ -312,21 +312,6 @@ impl CalendarPage {
         cx.notify();
     }
 
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
-    }
-
     fn grid_card(&self, by_day: &HashMap<Day, Vec<Value>>, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let (line, bg, accent, muted, picked_bg) = (theme.border, theme.secondary, theme.primary, theme.muted_foreground, theme.muted);
@@ -382,7 +367,7 @@ impl CalendarPage {
         let platforms = std::iter::once(("", tx(cx, "ALL_PLATFORMS")))
             .chain(PLATFORMS.iter().map(|(id, name)| (*id, SharedString::from(*name))))
             .map(|(id, name)| {
-                Self::chip(SharedString::from(format!("cal-plat-{id}")), name, self.platform == id, cx).on_click(cx.listener(move |page, _, _, cx| {
+                chip(SharedString::from(format!("cal-plat-{id}")), name, self.platform == id, cx).on_click(cx.listener(move |page, _, _, cx| {
                     page.platform = id;
                     cx.notify();
                 }))

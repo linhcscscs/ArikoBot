@@ -3,10 +3,11 @@ import { tx } from '../../../i18n/core.js';
 import { useEngine, voiceOptions, voiceLabel } from '../../../lib/changer.js';
 import { useCallback, useEffect, useState } from 'react';
 import { needs, needsFor, missing, useModules, load, defaultCloneEngine, isCloneEngine } from '../../../lib/needs.js';
-import { useApp } from '../../../context.jsx';
+import { useApp } from '../../../state/AppContext.jsx';
 import { Card, Field, Select, Text, Check, Msg, colorStyle, withCurrent } from '../../../components/ui.jsx';
 import { NeedNote } from '../../../components/NeedGate.jsx';
 import { DEFAULT_STYLE } from '../../../lib/videoJob.js';
+import { num } from '../../../lib/format.js';
 import { loadFonts, importFonts, deleteFont, openFontFolder, applyFontFaces } from '../../../lib/fonts.js';
 import { AiSends } from './AiEngine.jsx';
 import './substyle.css';
@@ -72,7 +73,6 @@ const PRESETS = [
 const GRID = [7, 8, 9, 4, 5, 6, 1, 2, 3];
 /* the cell names are nine literal codes: the i18n scanner reads what a page asks for, and a glued code is invisible to it */
 const ALIGN_LABELS = () => [tx('SUB_ALIGN_1'), tx('SUB_ALIGN_2'), tx('SUB_ALIGN_3'), tx('SUB_ALIGN_4'), tx('SUB_ALIGN_5'), tx('SUB_ALIGN_6'), tx('SUB_ALIGN_7'), tx('SUB_ALIGN_8'), tx('SUB_ALIGN_9')];
-const num = (x, d) => { const v = Number.parseFloat(x); return Number.isFinite(v) ? v : d; };
 
 /* the sample lines of the live preview, word by word when the highlight effect colours them in turn —
    each word carries its own delay, so a language whose sample has more words than the css could count still lights in order */

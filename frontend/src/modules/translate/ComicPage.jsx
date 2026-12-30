@@ -1,7 +1,7 @@
 import { tx } from '../../i18n/core.js';
 import { needs, needsEasyOcr } from '../../lib/needs.js';
 import { useState } from 'react';
-import { useApp } from '../../context.jsx';
+import { useApp } from '../../state/AppContext.jsx';
 import { api, toForm } from '../../lib/api.js';
 import { LANGS, COMIC_LANGS } from '../../lib/langs.js';
 import { Card, Field, Select, PathInput, NameField } from '../../components/ui.jsx';

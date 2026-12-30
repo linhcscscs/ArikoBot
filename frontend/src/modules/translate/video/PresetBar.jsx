@@ -1,7 +1,7 @@
 /* Named sets of settings. The last used settings are remembered anyway. */
 import { tx } from '../../../i18n/core.js';
 import { useRef, useState } from 'react';
-import { useApp } from '../../../context.jsx';
+import { useApp } from '../../../state/AppContext.jsx';
 import { storeEdit } from '../../../lib/prefs.js';
 import { Select, Text } from '../../../components/ui.jsx';
 import { START, settingsOf, loadPresets, migrateStyle } from '../../../lib/videoJob.js';

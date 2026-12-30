@@ -1,0 +1,63 @@
+/* =====================================================================
+   BASE — reset, typography, focus rings, browser chrome, reduced motion.
+   Density 8/10: body 13.5px/1.5. scroll-padding keeps focused controls
+   clear of the sticky top bar.
+   ===================================================================== */
+* { box-sizing: border-box; }
+
+/* the bar on top is not a place to leave a focused control under */
+html { scroll-padding: 66px 0 10px; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 13.5px/1.5 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3 { font-family: var(--font-display); }
+
+/* every control: the browser's own ring (players, the picture of the
+   thumbnail) is almost black in the dark looks too */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* a player reached with Tab has the focus inside its own controls, where
+   the rule above does not reach: the ring goes around the player */
+:is(audio, video):focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+a { color: var(--accent); }
+
+/* parts the browser would otherwise paint in its own colours */
+::selection { background: var(--cue); color: var(--ink); }
+:root { accent-color: var(--accent); caret-color: var(--accent); scrollbar-color: var(--line) transparent; }
+
+[hidden] { display: none !important; }
+.hidden { display: none !important; }
+
+/* numeric & monospace utilities */
+.mono { font-family: var(--font-mono); }
+.num { font-variant-numeric: tabular-nums; text-align: right; }
+
+/* stroke icons (shell/Icon.jsx) */
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.sm { width: 15px; height: 15px; }
+
+kbd { font: 600 11px/1 var(--font-sans); padding: 3px 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--mute); background: var(--panel); }
+.kbd { font-family: var(--font-mono); font-size: 11px; color: var(--mute); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+code { background: var(--panel2); padding: 1px 6px; border-radius: 5px; font-size: 13px; overflow-wrap: anywhere; }
+summary { min-height: 24px; } /* a target of 24 px at least (WCAG 2.2) */
+
+/* text truncation utilities */
+.cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* middle cut: the head shrinks with an ellipsis, the tail (file ending,
+   "→ vi") always stays readable */
+.mid-cut { display: inline-flex; align-items: baseline; max-width: 100%; min-width: 0; vertical-align: bottom; }
+.mid-cut-head { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+.mid-cut-tail { flex: none; white-space: nowrap; }
+.clamp-2, .clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.45; }
+.clamp-2 { -webkit-line-clamp: 2; }
+.clamp-3 { -webkit-line-clamp: 3; }
+
+/* no motion: stop every transition and animation outright */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

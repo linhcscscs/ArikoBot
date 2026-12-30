@@ -14,7 +14,7 @@ use gpui_component::{
 };
 use serde_json::{json, Value};
 
-use crate::kit::{self, encode, file_label, from_server, request, text, tx, tx_with, Method};
+use crate::kit::{self, chip, encode, file_label, from_server, request, text, tx, tx_with, Method, SetupPoll};
 use super::source::{lang_label, name_preview};
 
 /// Polling gives up after this many failed answers in a row.
@@ -180,16 +180,6 @@ fn job_step_summary(job: &Value, cx: &App) -> String {
     }
 }
 
-fn job_error_text(job: &Value, cx: &App) -> Option<String> {
-    let msg = from_server(
-        cx,
-        job["errorCode"].as_str(),
-        job["errorArgs"].as_array().map(Vec::as_slice),
-        job["error"].as_str().unwrap_or_default(),
-    );
-    (!msg.is_empty()).then(|| msg.to_string())
-}
-
 struct ComicPage {
     kind: String,
     upload_files: Vec<PathBuf>,
@@ -299,53 +289,6 @@ impl ComicPage {
         });
     }
 
-    fn start_setup_poll(&mut self, cx: &mut Context<Self>) {
-        if self.setup_polling {
-            return;
-        }
-        self.setup_polling = true;
-        self.check_setup(cx);
-        cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(Duration::from_secs(3)).await;
-            let keep = this.update(cx, |page, cx| {
-                if !page.setup_polling {
-                    return false;
-                }
-                page.check_setup(cx);
-                true
-            });
-            if !matches!(keep, Ok(true)) {
-                break;
-            }
-        })
-        .detach();
-    }
-
-    fn check_setup(&mut self, cx: &mut Context<Self>) {
-        kit::poll(cx, "/api/setup", |page, answer, cx| {
-            let Ok(s) = answer else { return };
-            let state = s["state"].as_str().unwrap_or_default();
-            let ready = state == "ready";
-            let msg = from_server(
-                cx,
-                s["messageCode"].as_str(),
-                s["messageArgs"].as_array().map(Vec::as_slice),
-                s["message"].as_str().unwrap_or_default(),
-            );
-            page.setup_ready = ready;
-            page.setup_message = if ready {
-                String::new()
-            } else if state == "error" {
-                format!("{} {msg}", tx(cx, "INSTALLATION_ERROR"))
-            } else {
-                msg.to_string()
-            };
-            if ready || state != "installing" {
-                page.setup_polling = false;
-            }
-        });
-    }
-
     fn sync_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.inputs_dirty {
             return;
@@ -360,21 +303,14 @@ impl ComicPage {
         sync(&self.out_name_input, &self.out_name, window, cx);
     }
 
-    fn job_live(&self) -> bool {
-        self.job
-            .as_ref()
-            .map(|j| matches!(text(j, "status").as_ref(), "queued" | "running"))
-            .unwrap_or(false)
-    }
-
     fn busy(&self) -> bool {
-        self.sending || self.job_live()
+        self.sending || self.job.as_ref().is_some_and(kit::job_live)
     }
 
     fn apply_job(&mut self, job: Value, cx: &mut Context<Self>) {
         let status = text(&job, "status");
         if status == "error" {
-            self.error = job_error_text(&job, cx).or_else(|| Some(tx(cx, "ERROR_2").to_string()));
+            self.error = kit::job_error(&job, cx);
         } else {
             self.error = None;
         }
@@ -548,7 +484,7 @@ impl ComicPage {
                 Ok(job) => {
                     let id = text(&job, "id").to_string();
                     page.apply_job(job, cx);
-                    if !id.is_empty() && page.job_live() {
+                    if !id.is_empty() && page.job.as_ref().is_some_and(kit::job_live) {
                         page.watch_job(id, cx);
                     }
                 }
@@ -595,7 +531,7 @@ impl ComicPage {
         cx.spawn(async move |this, cx| loop {
             cx.background_executor().timer(Duration::from_millis(1500)).await;
             let keep = this.update(cx, |page, cx| {
-                if page.poll_token != token || !page.job_live() {
+                if page.poll_token != token || !page.job.as_ref().is_some_and(kit::job_live) {
                     return false;
                 }
                 let job_path = format!("/api/jobs/{}", encode(&id));
@@ -645,35 +581,6 @@ impl ComicPage {
                 }
             });
         });
-    }
-
-    fn card(&self, cx: &App, title: Option<SharedString>) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .when_some(title, |d, t| d.child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(t)))
-    }
-
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
     }
 
     fn render_job_card(&self, job: &Value, cx: &mut Context<Self>) -> gpui::Div {
@@ -762,7 +669,7 @@ impl ComicPage {
         let chips: Vec<_> = KINDS
             .iter()
             .map(|&(value, label_code, _)| {
-                Self::chip(SharedString::from(format!("comic-kind-{value}")), tx(cx, label_code), self.kind == value, cx)
+                chip(SharedString::from(format!("comic-kind-{value}")), tx(cx, label_code), self.kind == value, cx)
                     .on_click(cx.listener(move |page, _, _, cx| {
                         page.kind = value.into();
                         page.src = if value == "comic" { "ja".into() } else { "en".into() };
@@ -776,7 +683,7 @@ impl ComicPage {
             .find(|(value, _, _)| *value == self.kind)
             .map(|(_, _, hint_code)| *hint_code)
             .unwrap_or(KINDS[0].2);
-        self.card(cx, Some(tx(cx, "IMAGE_TYPE")))
+        kit::card(cx, Some(tx(cx, "IMAGE_TYPE")))
             .child(div().flex().flex_wrap().gap_2().children(chips))
             .child(div().text_xs().text_color(muted).child(tx(cx, hint)))
     }
@@ -794,7 +701,7 @@ impl ComicPage {
                 .join(", ")
                 .into()
         };
-        self.card(cx, Some(tx(cx, "IMAGES_TO_TRANSLATE")))
+        kit::card(cx, Some(tx(cx, "IMAGES_TO_TRANSLATE")))
             .child(
                 div()
                     .flex()
@@ -869,7 +776,7 @@ impl ComicPage {
             _ => None,
         };
 
-        self.card(cx, Some(tx(cx, "LANGUAGE")))
+        kit::card(cx, Some(tx(cx, "LANGUAGE")))
             .child(
                 div()
                     .flex()
@@ -882,7 +789,7 @@ impl ComicPage {
                             .gap_2()
                             .child(div().text_sm().text_color(muted).child(tx(cx, "LANGUAGE_IN_THE_IMAGE")))
                             .child(
-                                Self::chip("comic-pick-src".into(), comic_lang_label(&self.src, cx), src_open, cx).on_click(cx.listener(
+                                chip("comic-pick-src".into(), comic_lang_label(&self.src, cx), src_open, cx).on_click(cx.listener(
                                     |page, _, _, cx| {
                                         page.open = if page.open == Some(OpenMenu::SrcLang) { None } else { Some(OpenMenu::SrcLang) };
                                         cx.notify();
@@ -897,7 +804,7 @@ impl ComicPage {
                             .gap_2()
                             .child(div().text_sm().text_color(muted).child(tx(cx, "TRANSLATE_TO")))
                             .child(
-                                Self::chip("comic-pick-tgt".into(), lang_label(&self.tgt, cx), tgt_open, cx).on_click(cx.listener(
+                                chip("comic-pick-tgt".into(), lang_label(&self.tgt, cx), tgt_open, cx).on_click(cx.listener(
                                     |page, _, _, cx| {
                                         page.open = if page.open == Some(OpenMenu::TgtLang) { None } else { Some(OpenMenu::TgtLang) };
                                         cx.notify();
@@ -919,7 +826,7 @@ impl ComicPage {
         .into_iter()
         .map(|(value, label_code)| {
             let label: SharedString = label_code.map_or_else(|| "EasyOCR".into(), |c| tx(cx, c));
-            Self::chip(SharedString::from(format!("comic-ocr-{value}")), label, self.ocr_engine == value, cx).on_click(cx.listener(
+            chip(SharedString::from(format!("comic-ocr-{value}")), label, self.ocr_engine == value, cx).on_click(cx.listener(
                 move |page, _, _, cx| {
                     page.ocr_engine = value.into();
                     cx.notify();
@@ -935,12 +842,12 @@ impl ComicPage {
         .into_iter()
         .map(|(value, label_code)| {
             let label: SharedString = label_code.map_or_else(|| "OpenCV (nhanh)".into(), |c| tx(cx, c));
-            Self::chip(SharedString::from(format!("comic-clean-{value}")), label, self.clean == value, cx)
+            chip(SharedString::from(format!("comic-clean-{value}")), label, self.clean == value, cx)
                 .on_click(cx.listener(move |page, _, _, cx| page.choose_clean(value, cx)))
         })
         .collect();
 
-        self.card(cx, Some(tx(cx, "QUALITY")))
+        kit::card(cx, Some(tx(cx, "QUALITY")))
             .when(self.kind == "comic", |d| {
                 d.child(div().text_xs().text_color(muted).child(tx(cx, "TEXT_READING_OCR")))
                     .child(div().flex().flex_wrap().gap_2().children(ocr_chips))
@@ -973,7 +880,7 @@ impl ComicPage {
             "TYPE_PROPER_NAMES_E_G_USE",
             &[tx(cx, "EPISODE_01").as_ref(), "{name} {lang} {date} {time}", &example_suffix],
         );
-        self.card(cx, None)
+        kit::card(cx, None)
             .child(div().text_xs().text_color(muted).child(tx(cx, "OUTPUT_FILE_NAME")))
             .child(Input::new(&self.out_name_input).small().w_full())
             .child(div().text_xs().text_color(muted).child(name_hint))
@@ -1028,6 +935,37 @@ impl ComicPage {
                     .disabled(!has_edits)
                     .on_click(cx.listener(|page, _, _, cx| page.apply(cx))),
             )
+    }
+}
+
+impl kit::SetupPoll for ComicPage {
+    fn setup_polling_mut(&mut self) -> &mut bool {
+        &mut self.setup_polling
+    }
+
+    fn check_setup(&mut self, cx: &mut Context<Self>) {
+        kit::poll(cx, "/api/setup", |page, answer, cx| {
+            let Ok(s) = answer else { return };
+            let state = s["state"].as_str().unwrap_or_default();
+            let ready = state == "ready";
+            let msg = from_server(
+                cx,
+                s["messageCode"].as_str(),
+                s["messageArgs"].as_array().map(Vec::as_slice),
+                s["message"].as_str().unwrap_or_default(),
+            );
+            page.setup_ready = ready;
+            page.setup_message = if ready {
+                String::new()
+            } else if state == "error" {
+                format!("{} {msg}", tx(cx, "INSTALLATION_ERROR"))
+            } else {
+                msg.to_string()
+            };
+            if ready || state != "installing" {
+                page.setup_polling = false;
+            }
+        });
     }
 }
 

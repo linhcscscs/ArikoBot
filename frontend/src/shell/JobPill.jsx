@@ -55,7 +55,7 @@ function duty({ list, run, ended }) {
   return { m: 'sleep', c: 'idle', p: tx('DUTY_NONE'), t: tx('DUTY_NONE_TITLE'), h: tx('DUTY_NONE_HINT') };
 }
 
-const Bar = ({ pct, ...rest }) => <span className="bar" {...rest}><i style={pct != null ? { width: pct + '%', animation: 'none' } : undefined} /></span>;
+const Bar = ({ pct, ...rest }) => <span className={'bar' + (pct == null ? ' indet' : '')} {...rest}><i style={pct != null ? { width: pct + '%', animation: 'none' } : undefined} /></span>;
 
 export default function JobPill({ jobs, go, history }) {
   const { run, waiting, refresh } = jobs, d = duty(jobs);
@@ -70,7 +70,7 @@ export default function JobPill({ jobs, go, history }) {
   }, [open]);
   const cancel = id => cancelJob(id).then(refresh);
   return <div className="duty" ref={here}>
-    <button type="button" className={'pill ' + d.c + (run?.percent != null ? ' has-pct' : '')} id="duty" aria-haspopup="dialog" aria-expanded={open} aria-controls="duty-panel"
+    <button type="button" className={'pill ' + d.c + (run?.percent != null ? ' has-pct' : '')} id="duty" aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? 'duty-panel' : undefined}
       title={along(d.t, d.h)}
       aria-label={along(tx('NEKO_ON_DUTY', d.t), waiting.length > 0 && tx('DUTY_WAITING_N', waiting.length))} onClick={() => setOpen(!open)}>
       <Mascot motion={d.m} size={32} /><i className="lamp" aria-hidden="true" />

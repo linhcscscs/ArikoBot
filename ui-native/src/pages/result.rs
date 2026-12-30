@@ -16,7 +16,7 @@ use gpui_component::{
 };
 use serde_json::Value;
 
-use crate::kit::{self, encode, file_label, request, text, tx, Method};
+use crate::kit::{self, encode, file_label, request, text, tx, Method, HIDDEN};
 use crate::media::{self, Player, Tracker, HEIGHT, WIDTH};
 
 struct Playing {
@@ -58,7 +58,6 @@ struct ResultPage {
     player_error: Option<String>,
 }
 
-const HIDDEN: Duration = Duration::from_secs(7);
 const HIDDEN_PLAYER: Duration = Duration::from_secs(1);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 

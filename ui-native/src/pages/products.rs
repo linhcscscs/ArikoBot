@@ -3,7 +3,7 @@
 //! file on this machine, and the results matched to those links by sub id. The server reads the report file;
 //! here the import takes the column mapping the server guessed or remembered (change it in the web page).
 //! Read when the page is opened and after each action, as on the web.
-use gpui::{div, prelude::*, px, AnyElement, AnyView, App, Context, Entity, PathPromptOptions, PromptLevel, SharedString, Subscription, Window};
+use gpui::{div, prelude::*, px, AnyElement, AnyView, App, Context, Entity, PromptLevel, SharedString, Subscription, Window};
 use gpui_component::{
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
@@ -383,22 +383,6 @@ impl ProductsPage {
         );
     }
 
-    fn pick_file(&mut self, cx: &mut Context<Self>) {
-        let prompt = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
-        cx.spawn(async move |this, cx| {
-            if let Ok(Ok(Some(paths))) = prompt.await {
-                if let Some(path) = paths.into_iter().next() {
-                    this.update(cx, |page, cx| {
-                        page.pending_path = Some(path.to_string_lossy().into_owned());
-                        cx.notify();
-                    })
-                    .ok();
-                }
-            }
-        })
-        .detach();
-    }
-
     fn report_file(&self, cx: &App) -> Value {
         json!({ "path": self.path_in.read(cx).value().trim(), "network": self.network_in.read(cx).value().trim(), "currency": self.currency_in.read(cx).value().trim() })
     }
@@ -468,20 +452,6 @@ impl ProductsPage {
 
 // ----------------------------------------------------------------- view
 
-fn card(title: SharedString, cx: &App) -> gpui::Div {
-    let theme = cx.theme();
-    div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .p_3()
-        .rounded_md()
-        .bg(theme.secondary)
-        .border_1()
-        .border_color(theme.border)
-        .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-}
-
 fn hint(t: SharedString, cx: &App) -> gpui::Div {
     div().text_xs().text_color(cx.theme().muted_foreground).child(t)
 }
@@ -543,7 +513,7 @@ impl ProductsPage {
                     .into_any_element()
             })
             .collect();
-        card(tx(cx, "PRODUCTS_BOOK"), cx)
+        kit::card(cx, Some(tx(cx, "PRODUCTS_BOOK")))
             .child(div().flex().flex_wrap().gap_3().children(fields))
             .child(
                 div()
@@ -566,7 +536,7 @@ impl ProductsPage {
     }
 
     fn links_card(&self, cx: &mut Context<Self>) -> AnyElement {
-        let mut c = card(tx(cx, "PRODUCTS_LINKS_MADE"), cx);
+        let mut c = kit::card(cx, Some(tx(cx, "PRODUCTS_LINKS_MADE")));
         if self.links.is_empty() {
             return c.child(hint(tx(cx, "PRODUCTS_LINKS_EMPTY"), cx)).into_any_element();
         }
@@ -621,7 +591,7 @@ impl ProductsPage {
     }
 
     fn import_card(&self, cx: &mut Context<Self>) -> AnyElement {
-        let mut c = card(tx(cx, "PRODUCTS_IMPORT"), cx)
+        let mut c = kit::card(cx, Some(tx(cx, "PRODUCTS_IMPORT")))
             .child(hint(tx(cx, "PRODUCTS_IMPORT_HINT"), cx))
             .child(field(tx(cx, "PRODUCTS_NETWORK"), &self.network_in, cx))
             .child(div().w(px(320.)).child(field(tx(cx, "PRODUCTS_CURRENCY"), &self.currency_in, cx)))
@@ -631,7 +601,7 @@ impl ProductsPage {
                     .items_end()
                     .gap_2()
                     .child(field(tx(cx, "PRODUCTS_FILE"), &self.path_in, cx))
-                    .child(Button::new("pr-pick").label(tx(cx, "CHOOSE")).on_click(cx.listener(|page, _, _, cx| page.pick_file(cx)))),
+                    .child(Button::new("pr-pick").label(tx(cx, "CHOOSE")).on_click(cx.listener(|_, _, _, cx| kit::pick_file(cx, |page, _, path| page.pending_path = Some(path.to_string_lossy().into_owned()))))),
             )
             .child(Button::new("pr-read").label(tx(cx, "PRODUCTS_READ_FILE")).on_click(cx.listener(|page, _, _, cx| page.read_file(cx))));
         if let Some(pre) = &self.preview {
@@ -676,7 +646,7 @@ impl ProductsPage {
             }));
             if self.by_posts == posts { b.primary() } else { b }
         };
-        let mut c = card(tx(cx, "PRODUCTS_RESULTS"), cx)
+        let mut c = kit::card(cx, Some(tx(cx, "PRODUCTS_RESULTS")))
             .child(div().flex().flex_wrap().gap_3().child(field(tx(cx, "PRODUCTS_FROM"), &self.from_in, cx)).child(field(tx(cx, "PRODUCTS_TO"), &self.to_in, cx)))
             .child(div().flex().gap_2().child(toggle("pr-by-product", "PRODUCTS_BY_PRODUCT", false, cx)).child(toggle("pr-by-post", "PRODUCTS_BY_POST", true, cx)));
         let rows = self.report.as_ref().map(|d| sorted_rows(d, by)).unwrap_or_default();

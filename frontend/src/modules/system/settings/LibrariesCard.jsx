@@ -1,7 +1,7 @@
 /* Which Python libraries are missing or old, and whether to use the app's own or the machine's. */
 import { tx } from '../../../i18n/core.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useApp } from '../../../context.jsx';
+import { useApp } from '../../../state/AppContext.jsx';
 import { api } from '../../../lib/api.js';
 import { Card, Select } from '../../../components/ui.jsx';
 import { useJob, JobStatus } from '../../../components/job.jsx';

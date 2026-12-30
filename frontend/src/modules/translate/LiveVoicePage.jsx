@@ -2,35 +2,31 @@
    and translated on this machine (videotranslator/voice.py), shown, and if wanted read aloud or laid over the screen. */
 import { tx } from '../../i18n/core.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useApp } from '../../context.jsx';
+import { useApp } from '../../state/AppContext.jsx';
 import { api, sleep } from '../../lib/api.js';
 import { LANGS } from '../../lib/langs.js';
 import { PROVIDERS } from '../../lib/providers.js';
-import { store } from '../../lib/prefs.js';
 import { RATE, segmenter, pcm } from '../../lib/utterance.js';
 import { useEngine, voiceOptions, loadChanger } from '../../lib/changer.js';
-import { Card, Check, Field, Select } from '../../components/ui.jsx';
+import { usePrefsField } from '../../hooks/usePrefsField.js';
+import { Button, Card, Check, ErrorBanner, Field, Select, StatusBadge } from '../../components/ui.jsx';
+import { I } from '../../shell/Icon.jsx';
 import { NeedNote } from '../../components/NeedGate.jsx';
 
-const load = () => {
-  const usual = { from: 'mic', src: 'en', tgt: 'vi', model: 'base', level: '0.015', ai: false, speak: false, caption: true, mic: false, micVoice: '' };
-  try { return { ...usual, ...JSON.parse(localStorage.getItem('vt-live')) }; } catch { return usual; }
-};
-// only voices that are on this computer: the online ones would send the text away
+const DEFAULT_LIVE = { from: 'mic', src: 'en', tgt: 'vi', model: 'base', level: '0.015', ai: false, speak: false, caption: true, mic: false, micVoice: '' };
+const parseLive = raw => ({ ...DEFAULT_LIVE, ...JSON.parse(raw) });
 const voiceFor = lang => window.speechSynthesis?.getVoices().find(v => v.localService && v.lang.toLowerCase().startsWith(lang));
 
 export default function LiveVoicePage({ active }) {
   const { setup, s } = useApp();
   const [engine] = useEngine(active);
-  const [v, setV] = useState(load);
+  const [v, setV] = usePrefsField('vt-live', DEFAULT_LIVE, { parse: parseLive });
   const [running, setRunning] = useState(false);
   const [lines, setLines] = useState([]);
-  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
   const set = k => value => setV(old => ({ ...old, [k]: value }));
-  const live = useRef({});
+  const live = useRef({}), session = useRef(null), gone = useRef(false), starting = useRef(false);
   live.current = { v, s };
-  const session = useRef(null); // {stream, context, queue, busy, alive}
-  useEffect(() => { store('vt-live', JSON.stringify(v)); }, [v]);
 
   const stop = useCallback(() => {
     const now = session.current;
@@ -40,13 +36,12 @@ export default function LiveVoicePage({ active }) {
     now.context.close();
     window.speechSynthesis?.cancel();
     window.vtOverlay?.hide();
-    setRunning(false); setStatus('');
+    setRunning(false); setError('');
     api('/api/live', { method: 'DELETE' }).catch(() => {});
   }, []);
   useEffect(() => stop, [stop]);
-  const gone = useRef(false);
   useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
-  const [, look] = useState(0); // the browser lists its voices late: look again when they arrive
+  const [, look] = useState(0);
   useEffect(() => {
     const speech = window.speechSynthesis, again = () => look(n => n + 1);
     speech?.addEventListener?.('voiceschanged', again);
@@ -62,9 +57,8 @@ export default function LiveVoicePage({ active }) {
     const { v } = live.current;
     setLines(old => [...old, { id: Date.now(), source: answer.source, text: answer.text }].slice(-100));
     if (v.caption) window.vtOverlay?.show([{ text: answer.text, x: 0.1, y: 0.84, w: 0.8, h: 0.06, line: 0.03 }], { size: 24, opacity: 0.8 });
-    // read into the virtual microphone, so the people in a call hear the translation
     if (v.mic) api('/api/changer/say', { body: { text: answer.text.slice(0, 2000), language: v.tgt, voice: v.micVoice ? JSON.parse(v.micVoice) : {}, output: loadChanger().output } })
-      .catch(e => setStatus(e.message));
+      .catch(e => setError(e.message));
     const voice = v.speak && voiceFor(v.tgt);
     if (voice) {
       const say = new SpeechSynthesisUtterance(answer.text);
@@ -72,7 +66,6 @@ export default function LiveVoicePage({ active }) {
       window.speechSynthesis.speak(say);
     }
   };
-  /* one sentence at a time, in order; if the machine cannot keep up, the oldest waiting ones are dropped */
   const drain = async now => {
     if (now.busy) return;
     now.busy = true;
@@ -81,18 +74,16 @@ export default function LiveVoicePage({ active }) {
       try {
         const answer = await ask(audio);
         if (!now.alive()) return;
-        if (answer.error) setStatus(answer.error);
-        else { setStatus(''); if (answer.source) show(answer); }
+        if (answer.error) setError(answer.error);
+        else { setError(''); if (answer.source) show(answer); }
       } catch (e) {
         if (!now.alive()) return;
-        // busy (the models are still loading, or the warm-up runs): the sentence waits for its turn
-        if (e.status === 429) { now.queue.unshift(audio); await sleep(500); } else setStatus(e.message);
+        if (e.status === 429) { now.queue.unshift(audio); await sleep(500); } else setError(e.message);
       }
     }
     now.busy = false;
   };
 
-  const starting = useRef(false); // a second click while the browser is still asking would leave a stream open
   const start = async () => {
     if (starting.current) return;
     starting.current = true;
@@ -101,18 +92,17 @@ export default function LiveVoicePage({ active }) {
       if (v.from === 'mic') stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
       else {
         stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
-        stream.getVideoTracks().forEach(t => t.stop()); // only the sound is wanted
-        if (!stream.getAudioTracks().length) return setStatus(tx('CHOSEN_SOURCE_HAS_NO_SOUND_BROWSER'));
+        stream.getVideoTracks().forEach(t => t.stop());
+        if (!stream.getAudioTracks().length) return setError(tx('CHOSEN_SOURCE_HAS_NO_SOUND_BROWSER'));
       }
-      if (gone.current) return stream.getTracks().forEach(t => t.stop()); // left while the browser was asking
+      if (gone.current) return stream.getTracks().forEach(t => t.stop());
       const context = new AudioContext({ sampleRate: RATE });
       const now = { stream, context, queue: [], busy: false, alive: () => session.current === now };
       session.current = now;
       let cut = segmenter({ threshold: +v.level }), level = v.level;
-      // shortcut: ScriptProcessor is deprecated but needs no separate worklet file; move to AudioWorklet if browsers drop it
       const node = context.createScriptProcessor(4096, 1, 1);
       node.onaudioprocess = e => {
-        if (window.speechSynthesis?.speaking) return; // our own reading must not be heard again
+        if (window.speechSynthesis?.speaking) return;
         if (level !== live.current.v.level) { level = live.current.v.level; cut = segmenter({ threshold: +level }); }
         const sentence = cut(e.inputBuffer.getChannelData(0));
         if (!sentence) return;
@@ -121,17 +111,16 @@ export default function LiveVoicePage({ active }) {
         drain(now);
       };
       context.createMediaStreamSource(stream).connect(node);
-      node.connect(context.destination); // it only runs while connected; it writes silence
+      node.connect(context.destination);
       stream.getAudioTracks()[0].addEventListener('ended', stop);
-      setRunning(true); setStatus('');
+      setRunning(true); setError('');
     } catch (e) {
-      stop(); stream?.getTracks().forEach(t => t.stop()); // nothing stays open behind a failed start
-      setStatus((tx('COULD_NOT_GET_THE_SOUND') + ' ') + e.message);
+      stop(); stream?.getTracks().forEach(t => t.stop());
+      setError((tx('COULD_NOT_GET_THE_SOUND') + ' ') + e.message);
     }
     finally { starting.current = false; }
   };
 
-  // load the models while the settings are being chosen, so the first sentence does not wait for them
   useEffect(() => { if (active && setup.ready) ask('').catch(() => {}); }, [active, setup.ready, v.src, v.tgt, v.model]);
 
   return <>
@@ -152,10 +141,13 @@ export default function LiveVoicePage({ active }) {
       {window.vtOverlay && <Check checked={v.caption} onChange={set('caption')}>{tx('SHOW_SUBTITLES_OVER_THE_SCREEN')}</Check>}
       <Check checked={v.ai && !!s.refine} onChange={set('ai')}><span>{tx('USE_EXTERNAL_AI_BETTER_WORDING', s.refine ? ` (${PROVIDERS.find(p => p[0] === s.refine)?.[1] || s.refine})` : '')}</span></Check>
       <p className="hint">{tx('SPEECH_RECOGNITION_TRANSLATION_RUN_COMPUTER_SENTENCE')}</p>
-      {!running
-        ? <button type="button" className="go" id="lv-start" disabled={!setup.ready} onClick={start}>{tx('START_LISTENING')}</button>
-        : <button type="button" className="btn" id="lv-stop" onClick={stop}>{tx('STOP')}</button>}
-      {status && <p className="hint" role="status">{status}</p>}
+      <div className="pathrow" style={{ alignItems: 'center', marginTop: 10 }}>
+        {!running
+          ? <Button variant="primary" id="lv-start" icon={I.play} disabled={!setup.ready} onClick={start}>{tx('START_LISTENING')}</Button>
+          : <Button variant="danger" id="lv-stop" icon={I.stop} onClick={stop}>{tx('STOP')}</Button>}
+        <StatusBadge tone={running ? 'run' : 'neutral'}>{running ? tx('LISTENING') : tx('READY')}</StatusBadge>
+      </div>
+      <ErrorBanner error={error} />
     </Card>
     <Card title={tx('TRANSLATION')} id="lv-out">
       {lines.length ? lines.slice().reverse().map(l => <p key={l.id} translate="no"><b>{l.text}</b><br /><span className="hint">{l.source}</span></p>)

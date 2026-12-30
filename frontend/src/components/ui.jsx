@@ -1,10 +1,12 @@
 /* Small building blocks shared by every tab. */
 import { tx, named } from '../i18n/core.js';
 import { Children, cloneElement, isValidElement, useEffect, useId, useRef, useState } from 'react';
-import { useApp } from '../context.jsx';
+import { useApp } from '../state/AppContext.jsx';
 import { api } from '../lib/api.js';
+import { useDialog } from '../lib/dialog.js';
 import { ROLES, allSkills } from '../lib/skills.js';
 import { namePreview } from '../lib/names.js';
+import { I, Icon } from '../shell/Icon.jsx';
 import Mascot from './Mascot.jsx';
 
 export const Card = ({ title, children, ...rest }) => <div className="card" {...rest}>{title && <h3>{title}</h3>}{children}</div>;
@@ -67,6 +69,64 @@ export function NameField({ id, value, onChange }) {
     <input type="text" id={id} value={value} maxLength={150} placeholder={s.name || tx('FROM_THE_ORIGINAL_FILE_NAME')} onChange={e => onChange(e.target.value)} />
     <p className="hint">{tx('TYPE_PROPER_NAMES_E_G_USE', <code>{tx('EPISODE_01')}</code>, <code>{'{name} {lang} {date} {time}'}</code>, (value || s.name) && <>{' '}{tx('EXAMPLE', <b>{namePreview(value || s.name)}</b>)}</>)}</p></div>;
 }
+
+/* ---- the U1 core primitives (ui-and-rust-installer-plan.md, task U1) ---- */
+
+/* one button shape for the whole app: primary keeps the fire `.go` of the main action; a busy button
+   is off and says so (aria-busy); the icon is a path of shell/Icon.jsx — never an emoji */
+export function Button({ variant = 'secondary', size, busy, disabled, icon, className = '', type = 'button', children, ...rest }) {
+  const base = variant === 'primary' ? 'go' : 'btn' + (variant === 'danger' ? ' danger' : variant === 'accent' ? ' accent' : variant === 'ghost' ? ' quiet' : '');
+  return <button type={type} className={[base, variant !== 'primary' && size === 'sm' ? 'sm' : '', className].filter(Boolean).join(' ')}
+    aria-busy={busy || undefined} disabled={disabled || busy} {...rest}>
+    {icon && <Icon d={icon} size={16} />}{children}</button>;
+}
+
+/* a state in words first, colour second (never colour alone): tone neutral/ok/warn/err/run */
+export const StatusBadge = ({ tone = 'neutral', className = '', children, ...rest }) =>
+  <span className={['badge', tone !== 'neutral' && tone, className].filter(Boolean).join(' ')} {...rest}>{children}</span>;
+
+/* the one error box of a page: an alert as it lands, with the way back (Try again) when there is one */
+export function ErrorBanner({ error, onRetry, retryLabel }) {
+  if (!error) return null;
+  return <div className="res err" role="alert">{error}
+    {onRetry && <div className="actions"><Button size="sm" icon={I.refresh} onClick={onRetry}>{retryLabel || tx('TRY_AGAIN')}</Button></div>}
+  </div>;
+}
+
+/* the bar over a table or a card: filters on the left, actions on the right (flex-wrap on a phone) */
+export const Toolbar = ({ left, right, className = '', children, ...rest }) =>
+  <div className={('toolbar ' + className).trim()} {...rest}>{left}{children}{right != null && <div className="right">{right}</div>}</div>;
+
+/* a table that may be wider than the screen: it scrolls in a named box (Wide), the numbers stay in
+   their columns (tabular-nums from .tbl), and an empty list shows the dozing mascot instead */
+export function DataTable({ label, columns, rows, empty, renderRow, ...rest }) {
+  if (!rows || !rows.length) return empty !== undefined ? empty : <Empty>{label}</Empty>;
+  return <Wide label={label}>
+    <table className="tbl" {...rest}>
+      <thead><tr>{columns.map(c => <th key={c.key} scope="col"
+        style={{ ...(c.align ? { textAlign: c.align } : {}), ...(c.width ? { width: c.width } : {}) }}>{c.title}</th>)}</tr></thead>
+      <tbody>{rows.map(renderRow)}</tbody>
+    </table>
+  </Wide>;
+}
+
+/* a modal dialog: Esc or a click on the backdrop closes it, the focus stays inside (useDialog)
+   and goes back to what opened it; nothing scrolls or traps while it is closed */
+export function Modal({ open, title, onClose, footer, children, className = '' }) {
+  const box = useDialog(open, onClose), id = useId();
+  if (!open) return null;
+  /* the ref sits on the .dlg layer: useDialog only keys the dialog that is topmost of them */
+  return <div className="overlay dlg" ref={box} onMouseDown={e => e.target === e.currentTarget && onClose()}>
+    <div className={'modal card ' + className.trim()} role="dialog" aria-modal="true" aria-labelledby={id} style={{ margin: 0 }}>
+      <h3 id={id}>{title}</h3>
+      {children}
+      {footer && <div className="actions">{footer}</div>}
+    </div>
+  </div>;
+}
+
+/* the name the plan gives Empty */
+export const EmptyState = Empty;
 
 /* skill chooser for one place: its own packs first; "" means none */
 export function SkillSelect({ role, value, onChange, ...rest }) {

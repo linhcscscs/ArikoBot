@@ -120,7 +120,7 @@ public class Watcher(JobRunner runner, SetupService setup, PrefStore prefs) : Ba
                 try { Save(_state!); }
                 catch { seen.Remove(key); if (!again) _state.Bytes.Remove(bytes); throw; } // watch.json not written (read-only, locked, disk full): the next scan tries this file again
                 if (again) continue;
-                if (JobsController.Validate(f) is not null) continue;
+                if (JobValidator.Validate(f) is not null) continue;
                 var job = runner.Start(file.FullName, Guid.NewGuid().ToString("N")[..12],
                     JobsController.Opts(f, f.Tts is "piper" or "xtts" or "vieneu" or "vieneu-rust" or "api" ? f.Voice : null, null) with { Review = false });
                 started.Insert(0, job.Id);
@@ -152,7 +152,7 @@ public class WatchController(Watcher watcher, JobRunner runner) : ControllerBase
         JobsController.JobSettings f;
         try { f = c.Settings.Deserialize<JobsController.JobSettings>(new JsonSerializerOptions(JsonSerializerDefaults.Web))!; }
         catch (JsonException) { return I18n.Bad("INVALID_SETTINGS", "Thiết lập không hợp lệ"); }
-        if (JobsController.Validate(f) is { } bad) return I18n.Bad(bad);
+        if (JobValidator.Validate(f) is { } bad) return I18n.Bad(bad);
         if (f.Dub && f.Tts is "piper" or "xtts" or "vieneu" && string.IsNullOrEmpty(f.Voice)) return I18n.Bad("DUBBING_SETTINGS_NEED_VOICE_NAME", "Thiết lập lồng tiếng cần tên giọng");
         static string Full(string p) => Path.GetFullPath(p).TrimEnd('\\', '/');
         if (!string.IsNullOrEmpty(f.ExportDir) && string.Equals(Full(Path.Combine(runner.ExportRoot, f.ExportDir)), Full(folder), StringComparison.OrdinalIgnoreCase))

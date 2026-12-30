@@ -49,6 +49,15 @@ Job trả thêm `percent`, `stepSeconds`, `dub`, `review`, `clip`. Tuỳ chọn 
 - `POST /api/compose/preview` `{template|html, data, resolution, at}` → một khung PNG tại giây `at`; `POST /api/compose/render` `{template|html, data, resolution, fps, seconds, audio, name}` → `{video, name, bytes, ms}` trong thư mục xuất `compose/`; `GET /api/compose/video/{name}` phát lại file MP4 đó. Edge headless chạy trên máy qua CDP, không ra mạng; HTML dài tối đa 2 triệu ký tự; `{{value}}` chỉ là chữ.
 - `POST /api/analyze/breakdown` `{file, useAi}`: cắt cảnh bằng bộ lọc `scene` của ffmpeg (mốc và độ tin là số thật), mỗi cảnh một khung đại diện; `GET /api/analyze/frame/{index}` trả PNG của khung; kết quả lưu `.analyze-*` trong thư mục dữ liệu. File không phải video → 400 `ANALYZE_NOT_VIDEO`.
 
+## Quay & chụp màn hình (`/api/capture`, chỉ trên máy)
+Toàn bộ endpoint gắn `[LocalOnly]` (chặn mọi request từ mạng ngoài hoặc qua proxy/tunnel); tiến trình `capture.exe` gắn Windows Job Object nên tự dừng sạch khi đóng ứng dụng.
+- `GET /api/capture/sources`: liệt kê màn hình (`monitors`), cửa sổ hiển thị đã lọc DWM cloaked (`windows`) và danh sách micro (`mics`).
+- `GET /api/capture/thumbnail/{kind}/{id}[?maxWidth=320]`: trả ảnh PNG xem trước (`kind`: `monitor` hoặc `window`).
+- `POST /api/capture/screenshot`: chụp 1 khung (`{target, region, cursor, border, format, name}`), lưu vào thư mục xuất (`ExportRoot`). Thiếu chỗ trống ổ đĩa trả 507 `NOT_ENOUGH_DISK_SPACE`.
+- `POST /api/capture/start`: bắt đầu quay (`{target, region, fps, audio: {system, appPid, mic}, cursor, border, recordCursorLog, name}`). Đang có phiên quay trả 409; thiếu chỗ trống trả 507 `NOT_ENOUGH_DISK_SPACE`.
+- `POST /api/capture/pause` · `POST /api/capture/resume` · `POST /api/capture/stop`: tạm dừng, tiếp tục hoặc dừng quay và hoàn tất file `.mp4` (từ `.mkv.part`).
+- `GET /api/capture/status`: trạng thái hiện tại (`idle | recording | paused`, `elapsedMs`, `frames`, `bytes`, `encoder`, `out`, `cursorLog`).
+
 ## Font phụ đề (`/api/fonts`)
 `GET /api/fonts[?refresh=1]` liệt kê font Windows và font tự nhập (cờ đủ dấu tiếng Việt, đề xuất); `POST /api/fonts` (multipart, chỉ trên máy: `.ttf/.otf/.ttc`, 25 MB/file, 100 file, chặn `.woff/.woff2`) → `{added, skipped}`; `DELETE /api/fonts/{file}` và `POST /api/fonts/open-folder` (chỉ trên máy); `GET /api/fonts/file/{file}` phục vụ file font cho `@font-face`.
 

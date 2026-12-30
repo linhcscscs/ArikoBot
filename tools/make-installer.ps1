@@ -1,4 +1,4 @@
-# Builds the plug-and-play installer: VideoTranslator-Setup.exe + payload.zip.001.. (app + its own Python with every library).
+# Builds the plug-and-play installer: ArikoBot-Setup.exe + payload.zip.001.. (app + its own Python with every library).
 # Output: ../VideoTranslator-installer (git worktree of the `installer` branch) when present, else dist/installer.
 # Needs: a working .venv (its libraries are copied) and the Python it was created from (its interpreter is copied).
 param([string]$Version = "dev")   # the release tag (vX.Y.Z); the updater shows it
@@ -57,6 +57,8 @@ if ($LASTEXITCODE) { throw "publish web failed" }
 Remove-Item "$stage\web.config", "$stage\*.staticwebassets.endpoints.json" -ErrorAction SilentlyContinue
 & "$PSScriptRoot\build-voice.ps1"   # the voice changer: its own optional module
 Copy-Item "$root\rust\target\release\voice.exe" $stage
+& "$PSScriptRoot\build-capture.ps1" # local WGC capture & recorder: its own optional module
+if (Test-Path "$root\rust\target\release\capture.exe") { Copy-Item "$root\rust\target\release\capture.exe" $stage }
 # the experimental Rust window: another optional module (needs MinGW and fxc.exe, see docs/cai-dat-va-build.md)
 if (Test-Path $fxc) {
     $env:GPUI_FXC_PATH = $fxc
@@ -71,7 +73,7 @@ import hashlib, json, re, subprocess, sys
 from pathlib import Path
 out, root, cargo = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 crates, texts = {}, {}
-for ws, roots in (('rust', ('vtcore', 'voice')), ('ui-native', ('ui-native',))):
+for ws, roots in (('rust', ('vtcore', 'voice', 'capture')), ('ui-native', ('ui-native',))):
     if ws == 'ui-native' and not (out.parent / 'ui-native.exe').exists(): continue  # built without the window: not shipped, its crates may not be fetched
     m = json.loads(subprocess.run([cargo, 'metadata', '--offline', '--format-version', '1', '--filter-platform', 'x86_64-pc-windows-gnu'], cwd=root / ws, capture_output=True, check=True).stdout)
     pk, nodes = {p['id']: p for p in m['packages']}, {n['id']: n for n in m['resolve']['nodes']}
@@ -91,7 +93,7 @@ for ws, roots in (('rust', ('vtcore', 'voice')), ('ui-native', ('ui-native',))):
         if text: texts.setdefault(key, (text, []))[1].append(p['name'] + ' ' + p['version'])
 assert crates, 'no Rust crates found'
 with out.open('w', encoding='utf-8', newline='\n') as f:
-    f.write('Rust crates linked into vtcore.dll, voice.exe and ui-native.exe (cargo metadata, normal dependencies).\n\n')
+    f.write('Rust crates linked into vtcore.dll, voice.exe, capture.exe and ui-native.exe (cargo metadata, normal dependencies).\n\n')
     for (n, v), (lic, repo, key) in sorted(crates.items()):
         f.write(n + ' ' + v + '  ' + lic + '  ' + repo + ('' if key else '  (no licence file in the crate: the licence named here applies)') + '\n')
     for text, names in texts.values():  # one copy of each distinct text
@@ -200,15 +202,15 @@ Du lieu: data\   Xuat file: exports\   Go cai dat: Uninstall.exe (hoac Settings 
 & powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\scan-stage.ps1" -Stage $stage -Repo $root
 if ($LASTEXITCODE) { throw "the stage holds paths or names of this machine (see the list above)" }
 
-# 4. modules (app, ui, runtime, desktop, gpu, voice) with release.json, then the installer exe
+# 4. modules (app, ui, runtime, rust, desktop, gpu, voice, capture, native) with release.json, then the installer exe
 & $venvPy "$PSScriptRoot\make_payload.py" $stage $out $Version
 if ($LASTEXITCODE) { throw "payload failed" }
 dotnet publish "$root\ArikoBot.Setup" -c Release -r win-x64 --self-contained true -o "$root\dist\setup" `
     -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none
 if ($LASTEXITCODE) { throw "publish setup failed" }
-Copy-Item "$root\dist\setup\VideoTranslator-Setup.exe" $out -Force
+Copy-Item "$root\dist\setup\ArikoBot-Setup.exe" $out -Force
 # Copy-Item keeps the old time if publish did not rewrite the exe: publish-release.ps1 wants it newer than release.json
-(Get-Item "$out\VideoTranslator-Setup.exe").LastWriteTime = Get-Date
+(Get-Item "$out\ArikoBot-Setup.exe").LastWriteTime = Get-Date
 if ($Version -ne "dev") {
     $now = Get-Source
     if (-not $now -or $now.Commit -ne $source.Commit -or $now.Dirty) { throw "The source changed while the installer was being built (or git failed): build again." }

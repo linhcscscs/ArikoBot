@@ -8,6 +8,8 @@ export const timeLeft = job => {
 
 export const stepText = job => [fromServer(job.stepCode, job.stepArgs, job.step), job.percent != null && job.percent + '%', timeLeft(job)].filter(Boolean).join(' · ');
 
+/* the fire gauge (task U1): a measured step fills to its %, an unmeasured one slides (.indet);
+   under prefers-reduced-motion the slide rests as a full, dimmed bar (components.css) */
 export default function Progress({ job }) {
-  return <>{stepText(job)}…<div className="bar">{job.percent != null ? <i style={{ animation: 'none', width: job.percent + '%' }} /> : <i />}</div></>;
+  return <>{stepText(job)}…<div className={job.percent != null ? 'bar' : 'bar indet'}>{job.percent != null ? <i style={{ animation: 'none', width: job.percent + '%' }} /> : <i />}</div></>;
 }

@@ -8,7 +8,7 @@ use gpui_component::{
 };
 use serde_json::Value;
 
-use crate::kit::{self, encode, file_label, from_server, request, text, tx, Method};
+use crate::kit::{self, encode, file_label, from_server, request, text, tx, Method, HIDDEN};
 
 struct History {
     jobs: Vec<Value>,
@@ -18,8 +18,6 @@ struct History {
     load_error: Option<String>,
     action_error: Option<String>,
 }
-
-const HIDDEN: Duration = Duration::from_secs(7);
 
 pub fn new(_: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|_: &mut Context<History>| History {

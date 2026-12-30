@@ -27,33 +27,51 @@ public class Docs(string file)
         }
     }
 
-    static int Run(SqliteConnection db, string sql, params object[] args)
+    static int Run(SqliteConnection db, string sql, SqliteTransaction? tx, params object[] args)
     {
         using var c = db.CreateCommand();
+        c.Transaction = tx;
         c.CommandText = sql;
         for (int i = 0; i < args.Length; i++) c.Parameters.AddWithValue("$" + i, args[i]);
         return c.ExecuteNonQuery();
     }
 
-    /// <summary>In the order they were first put.</summary>
-    public List<T> List<T>(string collection) => Use(db =>
+    static int Run(SqliteConnection db, string sql, params object[] args) => Run(db, sql, null, args);
+
+    /// <summary>In the order they were first put, with an optional SQL row limit.</summary>
+    public List<T> List<T>(string collection, int? limit = null) => Use(db =>
     {
         using var c = db.CreateCommand();
-        c.CommandText = "SELECT json FROM doc WHERE collection = $0 ORDER BY rowid";
+        c.CommandText = limit is > 0
+            ? "SELECT json FROM doc WHERE collection = $0 ORDER BY rowid LIMIT $1"
+            : "SELECT json FROM doc WHERE collection = $0 ORDER BY rowid";
         c.Parameters.AddWithValue("$0", collection);
+        if (limit is > 0) c.Parameters.AddWithValue("$1", limit.Value);
         using var r = c.ExecuteReader();
         var list = new List<T>();
         while (r.Read()) list.Add(JsonSerializer.Deserialize<T>(r.GetString(0), Json) ?? throw new JsonException("null"));
         return list;
     });
 
-    /// <summary>One top-level text field of every document, without reading the documents themselves into memory.</summary>
-    public List<string> Field(string collection, string name) => Use(db =>
+    /// <summary>Number of documents in a collection without deserializing their JSON payloads.</summary>
+    public int Count(string collection) => Use(db =>
     {
         using var c = db.CreateCommand();
-        c.CommandText = "SELECT json_extract(json, $1) FROM doc WHERE collection = $0 ORDER BY rowid";
+        c.CommandText = "SELECT COUNT(*) FROM doc WHERE collection = $0";
+        c.Parameters.AddWithValue("$0", collection);
+        return Convert.ToInt32(c.ExecuteScalar());
+    });
+
+    /// <summary>One top-level text field of every document, without reading the documents themselves into memory.</summary>
+    public List<string> Field(string collection, string name, int? limit = null) => Use(db =>
+    {
+        using var c = db.CreateCommand();
+        c.CommandText = limit is > 0
+            ? "SELECT json_extract(json, $1) FROM doc WHERE collection = $0 ORDER BY rowid LIMIT $2"
+            : "SELECT json_extract(json, $1) FROM doc WHERE collection = $0 ORDER BY rowid";
         c.Parameters.AddWithValue("$0", collection);
         c.Parameters.AddWithValue("$1", "$." + name);
+        if (limit is > 0) c.Parameters.AddWithValue("$2", limit.Value);
         using var r = c.ExecuteReader();
         var list = new List<string>();
         while (r.Read()) if (!r.IsDBNull(0)) list.Add(r.GetString(0));
@@ -91,8 +109,11 @@ public class Docs(string file)
     /// <summary>Adds a document and keeps only the newest ones of its collection.</summary>
     public void Append<T>(string collection, string id, T doc, int keep) => Use(db =>
     {
-        Run(db, "INSERT INTO doc(collection, id, json) VALUES($0, $1, $2) ON CONFLICT(collection, id) DO UPDATE SET json = $2", collection, id, JsonSerializer.Serialize(doc, Json));
-        return Run(db, "DELETE FROM doc WHERE collection = $0 AND rowid NOT IN (SELECT rowid FROM doc WHERE collection = $0 ORDER BY rowid DESC LIMIT $1)", collection, keep);
+        using var t = db.BeginTransaction();
+        Run(db, "INSERT INTO doc(collection, id, json) VALUES($0, $1, $2) ON CONFLICT(collection, id) DO UPDATE SET json = $2", t, collection, id, JsonSerializer.Serialize(doc, Json));
+        var deleted = Run(db, "DELETE FROM doc WHERE collection = $0 AND rowid NOT IN (SELECT rowid FROM doc WHERE collection = $0 ORDER BY rowid DESC LIMIT $1)", t, collection, keep);
+        t.Commit();
+        return deleted;
     });
 
     public void Clear(string collection) => Use(db => Run(db, "DELETE FROM doc WHERE collection = $0", collection));

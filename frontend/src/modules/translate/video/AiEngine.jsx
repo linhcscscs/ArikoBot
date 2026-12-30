@@ -1,7 +1,7 @@
 /* A step done by the AI account of General settings instead of this machine (videotranslator/ai_engines.py): the one
    sentence saying what leaves the machine and where. Every such choice is off by default; the job never falls back to local. */
 import { tx } from '../../../i18n/core.js';
-import { useApp } from '../../../context.jsx';
+import { useApp } from '../../../state/AppContext.jsx';
 import { PROVIDERS } from '../../../lib/providers.js';
 import { Field, Text } from '../../../components/ui.jsx';
 

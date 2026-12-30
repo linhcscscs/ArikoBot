@@ -3,11 +3,8 @@
 //! on) a classification + remake plan. The frames come as `.scene-NNNN.png` from `GET /api/analyze/frame/{i}`.
 use std::collections::HashSet;
 use std::sync::Arc;
-use std::time::Duration;
 
-use gpui::{
-    div, img, prelude::*, px, AnyView, App, Context, Entity, Image, ImageFormat, PathPromptOptions, SharedString, Subscription, Window,
-};
+use gpui::{div, img, prelude::*, px, AnyView, App, Context, Entity, Image, ImageFormat, SharedString, Subscription, Window};
 use gpui_component::{
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
@@ -16,7 +13,7 @@ use gpui_component::{
 };
 use serde_json::{json, Value};
 
-use crate::kit::{self, from_server, request, request_bytes, tx, tx_with, Method};
+use crate::kit::{self, from_server, request, request_bytes, tx, tx_with, Method, SetupPoll};
 
 // ----------------------------------------------------------------- pure helpers
 
@@ -112,69 +109,6 @@ pub fn new(window: &mut Window, cx: &mut App) -> AnyView {
 }
 
 impl AnalyzePage {
-    fn start_setup_poll(&mut self, cx: &mut Context<Self>) {
-        if self.setup_polling {
-            return;
-        }
-        self.setup_polling = true;
-        self.check_setup(cx);
-        cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(Duration::from_secs(3)).await;
-            let keep = this.update(cx, |page, cx| {
-                if !page.setup_polling {
-                    return false;
-                }
-                page.check_setup(cx);
-                true
-            });
-            if !matches!(keep, Ok(true)) {
-                break;
-            }
-        })
-        .detach();
-    }
-
-    fn check_setup(&mut self, cx: &mut Context<Self>) {
-        kit::poll(cx, "/api/setup", |page, answer, cx| {
-            let Ok(s) = answer else { return };
-            let state = s["state"].as_str().unwrap_or_default();
-            let ready = state == "ready";
-            let msg = from_server(
-                cx,
-                s["messageCode"].as_str(),
-                s["messageArgs"].as_array().map(Vec::as_slice),
-                s["message"].as_str().unwrap_or_default(),
-            );
-            page.setup_ready = ready;
-            page.setup_message = if ready {
-                String::new()
-            } else if state == "error" {
-                format!("{} {msg}", tx(cx, "INSTALLATION_ERROR"))
-            } else {
-                msg.to_string()
-            };
-            if ready || state != "installing" {
-                page.setup_polling = false;
-            }
-        });
-    }
-
-    fn pick_file(&mut self, cx: &mut Context<Self>) {
-        let prompt = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
-        cx.spawn(async move |this, cx| match prompt.await {
-            Ok(Ok(Some(paths))) => {
-                if let Some(path) = paths.into_iter().next() {
-                    this.update(cx, |page, cx| {
-                        page.file = path.to_string_lossy().into_owned();
-                        cx.notify();
-                    })
-                    .ok();
-                }
-            }
-            _ => {}
-        })
-        .detach();
-    }
 
     fn cancel_breakdown(&mut self, cx: &mut Context<Self>) {
         if !self.running {
@@ -306,6 +240,37 @@ impl AnalyzePage {
     }
 }
 
+impl kit::SetupPoll for AnalyzePage {
+    fn setup_polling_mut(&mut self) -> &mut bool {
+        &mut self.setup_polling
+    }
+
+    fn check_setup(&mut self, cx: &mut Context<Self>) {
+        kit::poll(cx, "/api/setup", |page, answer, cx| {
+            let Ok(s) = answer else { return };
+            let state = s["state"].as_str().unwrap_or_default();
+            let ready = state == "ready";
+            let msg = from_server(
+                cx,
+                s["messageCode"].as_str(),
+                s["messageArgs"].as_array().map(Vec::as_slice),
+                s["message"].as_str().unwrap_or_default(),
+            );
+            page.setup_ready = ready;
+            page.setup_message = if ready {
+                String::new()
+            } else if state == "error" {
+                format!("{} {msg}", tx(cx, "INSTALLATION_ERROR"))
+            } else {
+                msg.to_string()
+            };
+            if ready || state != "installing" {
+                page.setup_polling = false;
+            }
+        });
+    }
+}
+
 impl Render for AnalyzePage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if !self.init_started {
@@ -353,7 +318,7 @@ impl Render for AnalyzePage {
                             .items_center()
                             .gap_2()
                             .child(div().flex_1().min_w(px(160.)).child(Input::new(&self.file_in).small().w_full()))
-                            .child(Button::new("an-pick").label(tx(cx, "CHOOSE")).on_click(cx.listener(|page, _, _, cx| page.pick_file(cx)))),
+                            .child(Button::new("an-pick").label(tx(cx, "CHOOSE")).on_click(cx.listener(|_, _, _, cx| kit::pick_file(cx, |page, _, path| page.file = path.to_string_lossy().into_owned())))),
                     )
                     .child(
                         Checkbox::new("an-ai")

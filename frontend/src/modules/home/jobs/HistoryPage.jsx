@@ -7,7 +7,8 @@ import { LABELS, fileUrl, ReviewPanel } from '../../../components/job.jsx';
 import NextSteps from '../../../components/NextSteps.jsx';
 import { stepText } from '../../../components/Progress.jsx';
 import { peekOpen, takeOpen } from '../handoff.js';
-import { isLive, useJobList, when } from '../useJobList.js';
+import { isLive, useJobList } from '../useJobList.js';
+import { whenShort } from '../../../lib/format.js';
 import '../home.css';
 
 const STATUS = { queued: tx('WAITING'), running: tx('RUNNING'), done: tx('HM_DONE'), error: tx('ERROR_2') };
@@ -47,7 +48,7 @@ export default function HistoryPage({ active }) {
     <Wide id="hist" className="hm-scroll" label={tx('PAST_JOBS')}>{!jobs && !error ? <p className="hint" role="status">{tx('HM_LOADING')}</p>
       : shown.length ? <table className="lt"><tbody><tr><th>{tx('AT_2')}</th><th>{tx('SOURCE')}</th><th>{tx('STATUS')}</th><th>{tx('RESULT')}</th><th aria-label={tx('ACTIONS')} /></tr>
       {shown.map(j => { const live = isLive(j), err = fromServer(j.errorCode, j.errorArgs, j.error), name = (j.stem || j.id) + (j.tgt ? ' → ' + j.tgt : ''); return <tr key={j.id}>
-        <td>{when(j.created)}</td><td translate="no">{name}</td>
+        <td>{whenShort(j.created)}</td><td translate="no">{name}</td>
         <td><span className={'hm-chip ' + j.status}>{STATUS[j.status] || j.status}{j.status === 'running' && ' · ' + stepText(j)}</span>{err && <small className="hm-why" title={err}>{err.length > 200 ? err.slice(0, 200) + '…' : err}</small>}</td>
         <td className="hm-files">{Object.entries(j.files || {}).map(([k, n]) => <a key={k} href={fileUrl(j.id, n)} download aria-label={named(LABELS[k] || k, name)}>{LABELS[k] || k}</a>)}</td>
         <td className="act">{j.status === 'done' && (j.review || j.files?.video) && <><button type="button" className="pick open-job" aria-label={named(j.review ? tx('KEEP_EDITING') : tx('CONTINUE'), name)} onClick={() => setOpened({ ...j })}>{j.review ? tx('KEEP_EDITING') : tx('CONTINUE')}</button>{' '}</>}

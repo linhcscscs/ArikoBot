@@ -1,7 +1,7 @@
 /* Watch folder: videos dropped into it are translated with a preset. */
 import { tx, fromServer } from '../../i18n/core.js';
 import { useCallback, useEffect, useState } from 'react';
-import { useApp } from '../../context.jsx';
+import { useApp } from '../../state/AppContext.jsx';
 import { api } from '../../lib/api.js';
 import { jobFields, loadLast, loadPresets, migrateStyle, START, settingsOf } from '../../lib/videoJob.js';
 import { Card, Select, PathInput, Msg } from '../../components/ui.jsx';

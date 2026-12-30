@@ -1,0 +1,177 @@
+/* =====================================================================
+   LAYOUT — App Shell (rail of parents, foldable column, top bar, main),
+   page regions and responsive breakpoints. Every region gap >= 16px at
+   every width (375 / 480 / 720 / 768 / 820 / 1024 / 1100 / 1440px).
+   The shell grid keeps the current React structure (shell/Shell.jsx);
+   task U1 introduces the single-button NavDrawer on top of these rules.
+   ===================================================================== */
+.app {
+  --toph: 56px;
+  --colw: 184px;
+  display: grid;
+  grid-template: 56px minmax(0, 1fr) / 64px var(--colw) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.app.fold { --colw: 0px; }
+.app.fold .col { display: none; }
+
+main { grid-row: 2; grid-column: 3; min-width: 0; }
+main:focus { outline: 0; }
+
+.skip { position: fixed; left: 8px; top: 8px; z-index: 60; padding: 8px 14px; border-radius: var(--rc); background: var(--panel); color: var(--accent); font-weight: 600; box-shadow: var(--pop); transform: translateY(-200%); }
+.skip:focus { transform: none; }
+
+/* ---- Rail (parents) ---- */
+.rail { grid-row: 1 / 3; grid-column: 1; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0 10px; background: var(--rail); color: var(--rail-text); overflow-y: auto; scrollbar-width: none; }
+.rail :focus-visible { outline-color: var(--rail-mark); }
+.brand { display: grid; place-items: center; width: 46px; height: 46px; flex: none; margin-bottom: 6px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.rb { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 56px; flex: none; padding: 8px 2px 6px; border: 0; border-radius: var(--rc); background: none; color: inherit; font: inherit; font-size: 11px; line-height: 1.2; text-align: center; cursor: pointer; transition: background-color var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease); }
+.rb svg.i { width: 20px; height: 20px; }
+.rb span { white-space: nowrap; } /* one line: the rail labels are short names */
+.rb:hover { background: var(--rail-hover-bg); color: var(--p-white); }
+.rb[aria-current="true"] { background: var(--rail-active-bg); color: var(--rail-on); font-weight: 650; }
+.rb[aria-current="true"]::before { content: ""; position: absolute; left: -4px; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--rail-mark); }
+.rb .dot { position: absolute; top: 5px; right: 11px; width: 8px; height: 8px; border-radius: 50%; background: var(--rail-dot); box-shadow: 0 0 0 2px var(--rail); }
+.rail .grow { flex: 1; }
+
+/* ---- Column (pages of the open parent) ---- */
+.col { grid-row: 1 / 3; grid-column: 2; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; min-width: 0; background: var(--colbg); border-right: 1px solid var(--line); }
+.col header { display: flex; align-items: center; height: 56px; flex: none; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.col h1 { margin: 0; font-size: 15px; line-height: 1.2; font-weight: 650; letter-spacing: -.01em; }
+.kids { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; scrollbar-width: thin; }
+.ktab { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; flex: none; min-height: 36px; padding: 6px 10px 6px 14px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; line-height: 1.3; cursor: pointer; transition: background-color var(--motion-fast) var(--ease); }
+.ktab:hover { background: var(--panel2); }
+.ktab[aria-current="page"] { background: var(--sel); color: var(--accent); font-weight: 650; }
+.ktab[aria-current="page"]::before { content: ""; position: absolute; left: 4px; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--accent); }
+.ksec { flex: none; padding: 14px 14px 4px; font-size: 12px; font-weight: 600; color: var(--mute); }
+
+/* ---- Top bar ---- */
+.top { grid-row: 1; grid-column: 3; position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 14px 0 10px; background: var(--panel); border-bottom: 1px solid var(--line); min-width: 0; }
+.crumb { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; font-size: 13px; color: var(--mute); white-space: nowrap; }
+.crumb b { color: var(--text); font-weight: 650; overflow: hidden; text-overflow: ellipsis; }
+.crumb svg.i { width: 14px; height: 14px; }
+.app:not(.fold) .crumb { display: none; } /* the open column already names parent and page */
+.find { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 120px; max-width: 340px; height: 34px; margin: 0 auto; padding: 0 8px 0 10px; border: 1px solid var(--line); border-radius: var(--rc); background: var(--bg); color: var(--mute); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: border-color var(--motion-fast) var(--ease); }
+.find:hover { border-color: var(--line2); }
+.find span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icb { display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--rc); background: none; color: var(--mute); cursor: pointer; transition: background-color var(--motion-fast) var(--ease), transform .12s var(--ease); }
+.icb:hover { background: var(--panel2); color: var(--text); }
+.icb:active, .pill:active { transform: scale(.97); }
+.icb[aria-expanded="false"] { color: var(--accent); }
+
+/* Neko on duty: the pill is the status light; the panel opens over the page.
+   The pill must never push the top bar sideways: it shrinks to what the bar
+   leaves it and cuts its own text. */
+.duty { position: relative; flex: 0 1 auto; min-width: 0; max-width: min(320px, 100%); }
+.pill { display: flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0; height: 38px; padding: 0 12px 0 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text); font: inherit; font-size: 13px; line-height: 1.35; white-space: nowrap; overflow: hidden; cursor: pointer; transition: border-color var(--motion-fast) var(--ease), transform .12s var(--ease); }
+.pill:hover { border-color: var(--line2); }
+.pill[aria-expanded="true"] { border-color: var(--accent); }
+.pill b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+.pill.has-pct b { flex: none; overflow: visible; } /* a percent is short and worth keeping whole */
+.pill .stage-name { flex: 0 1 auto; min-width: 0; max-width: clamp(72px, 14vw, 140px); overflow: hidden; text-overflow: ellipsis; }
+.pill .bar { display: block; width: 56px; height: 6px; margin: 0; flex: none; }
+.pill .q, .pill .lamp { flex: none; }
+.top-acct { flex: 0 1 150px; width: auto; min-width: 56px; max-width: 160px; height: 38px; padding: 0 6px 0 8px; font-size: 13px; text-overflow: ellipsis; }
+.pill .q { color: var(--mute); }
+.pill.err b { color: var(--err); }
+.pill.ok b { color: var(--ok); }
+.pill.idle b { font-weight: 600; color: var(--mute); }
+.pill .lamp { display: none; order: -1; width: 10px; height: 10px; margin: 0 2px 0 0; border-radius: 50%; background: var(--line2); }
+.pill.work .lamp { background: var(--accent); }
+.pill.err .lamp { background: var(--err); }
+.pill.ok .lamp { background: var(--ok); }
+:root:not([data-theme="light"], [data-theme="dark"]) .pill { padding-left: 12px; }
+:root:not([data-theme="light"], [data-theme="dark"]) .pill .lamp { display: block; }
+
+/* ---- Page workspace: minimum 16px separation between ALL regions ---- */
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 var(--region-pad); display: grid; gap: var(--region-gap); }
+.page-head { padding: 26px 0 14px; border-bottom: 2px solid var(--line); }
+/* a short gold cue under the title instead of a full ink rule */
+:root:is([data-theme="light"], [data-theme="dark"]) .page-head { border-image: linear-gradient(90deg, var(--cue) 0 72px, var(--line) 72px) 1; }
+.page-head h2 { margin: 0; font-size: 21px; line-height: 1.2; letter-spacing: -.02em; }
+.page-head p { margin: 4px 0 0; color: var(--mute); max-width: 64ch; font-size: 13px; }
+.pane { display: none; padding: 0 0 48px; }
+.pane.on { display: block; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--region-gap); }
+
+/* region utilities (Overview / studio pages, tasks U1-U3) */
+.page-regions { display: grid; gap: var(--region-gap); min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--region-gap); }
+.studio { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: var(--region-gap); align-items: start; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--region-gap); }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--region-gap); }
+.pipe { display: grid; grid-template-columns: repeat(5, minmax(120px, 1fr)); gap: var(--region-gap); overflow-x: auto; padding-bottom: 2px; }
+
+/* workflow: the diagram is the whole screen, the tools float over it */
+.app:has(#pane-workflow.on) .wrap { max-width: none; padding: 0; }
+.app:has(#pane-workflow.on) .page-head { display: none; }
+#pane-workflow { padding: 0; }
+.wf-screen { position: relative; height: calc(100vh - var(--toph)); overflow: hidden; }
+
+/* the open chat window stays over the bottom right corner: Tab scrolls a
+   control of the page up clear of it, and the end of the page can come that far up */
+html:has(#chat) { scroll-padding-bottom: min(588px, 100vh - 170px); }
+.app:has(#chat):not(:has(#pane-workflow.on)) main { padding-bottom: min(540px, 100vh - 220px); }
+
+/* ---- Responsive ---- */
+/* the Rust window's default size (1100 px) and smaller: the top bar drops
+   what the page already shows */
+@media (max-width: 1180px) {
+  .find kbd, .pill .q { display: none; }
+  .duty { max-width: min(240px, 100%); }
+}
+@media (max-width: 1024px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .studio { grid-template-columns: 1fr; }
+  .pipe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid3 { grid-template-columns: 1fr; }
+}
+/* narrow: the rail stays, the column becomes a scrolling row of tabs under
+   the top bar */
+@media (max-width: 900px) {
+  html { scroll-padding-top: 106px; }
+  .app { --toph: 96px; grid-template: 52px auto minmax(0, 1fr) / 60px minmax(0, 1fr); }
+  .app.fold { --toph: 52px; }
+  .rail { grid-row: 1 / 4; }
+  .brand { width: 42px; height: 42px; }
+  .rb { width: 52px; font-size: 10.5px; }
+  .col { grid-row: 2; grid-column: 2; top: 52px; z-index: 9; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+  .col header { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* still the page's level-1 heading for a screen reader */
+  .kids { flex-direction: row; align-items: center; overflow-x: auto; padding: 6px 10px; scroll-padding: 0 10px; scrollbar-width: none; }
+  .ktab { width: auto; white-space: nowrap; padding: 6px 12px; min-height: 32px; }
+  .ktab[aria-current="page"]::before { left: 12px; right: 12px; top: auto; bottom: 2px; width: auto; height: 3px; }
+  .ksec { padding: 0 4px 0 12px; margin-left: 4px; border-left: 1px solid var(--line); white-space: nowrap; }
+  .top { grid-column: 2; height: 52px; padding: 0 10px 0 6px; gap: 4px; }
+  main { grid-row: 3; grid-column: 2; }
+  .crumb > span, .crumb > svg, .find span, .find kbd, .pill .bar, .pill .q { display: none; }
+  .find { flex: none; width: 34px; min-width: 0; margin: 0 0 0 auto; padding: 0; justify-content: center; border: 0; background: none; }
+  .dpanel.dlg { position: fixed; top: 54px; left: 72px; right: 10px; width: auto; max-width: none; }
+  .pill .stage-name { max-width: 110px; }
+  .duty { max-width: min(200px, 100%); }
+  .top-acct { flex: 0 1 110px; min-width: 48px; max-width: 120px; }
+}
+@media (max-width: 720px) {
+  :root { --region-gap: 16px; --region-pad: 16px; }
+  .grid2 { grid-template-columns: 1fr; }
+  .kpis { grid-template-columns: 1fr; }
+  .pipe { grid-template-columns: 1fr; }
+  .hide-sm { display: none !important; }
+  .mascot-strip { flex-direction: column; align-items: flex-start; }
+  .notif-panel { position: fixed; top: 60px; right: 12px; left: 12px; width: auto; }
+}
+@media (max-width: 540px) {
+  .crumb { display: none; } /* the page head right below the top bar already names the page */
+  .pill { gap: 5px; padding: 0 8px 0 3px; }
+  :root:not([data-theme="light"], [data-theme="dark"]) .pill { padding-inline: 8px; }
+  .pill .stage-name { display: none; } /* while running: icon + percent stay; the popover holds the step */
+  .top-acct { flex: 0 1 84px; min-width: 44px; max-width: 84px; font-size: 12.5px; }
+}
+/* a phone held upright: keep the 16px region gutter, one column of boxes */
+@media (max-width: 375px) {
+  .wrap { padding-inline: 16px; }
+  .grid { grid-template-columns: 1fr; }
+}
+@media (min-width: 1440px) {
+  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .studio { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+}

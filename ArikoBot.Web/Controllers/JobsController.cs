@@ -1,11 +1,11 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Filters;
 
 [ApiController]
 [Route("api/jobs")]
-public class JobsController(JobRunner runner, SetupService setup, PrefStore prefs) : ControllerBase
+public class JobsController(JobRunner runner, SetupService setup, PrefStore prefs, JobMetadataService metadata) : ControllerBase
 {
     /// <summary>Options shared by upload (form) and link (JSON) jobs.</summary>
     public class JobSettings
@@ -104,94 +104,16 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
         public string Kind { get; set; } = "comic";            // comic | photo | document
     }
 
-    static readonly HashSet<string> Engines = ["sapi", "piper", "xtts", "vieneu", "vieneu-rust", "api"];
-    static readonly HashSet<string> Models = ["tiny", "base", "small", "medium", "large-v3", "turbo"];
+    // Engines and Models moved to JobValidator
 
     bool HasProfile(string? name) => !string.IsNullOrEmpty(name) && Regex.IsMatch(name, @"^[\w][\w.\-]{0,40}$") && System.IO.File.Exists(Path.Combine(runner.VoicesDir, name, "reference.wav"));
 
-    internal static I18nText? Validate(JobSettings f)
-    {
-        if (!Models.Contains(f.Model)) return I18n.Of("INVALID_MODEL", "Model không hợp lệ");
-        // language codes go straight to the CLI: allow only short alphabetic codes
-        if (!Regex.IsMatch(f.Tgt, "^[a-z]{2,3}$") || (!string.IsNullOrEmpty(f.Src) && !Regex.IsMatch(f.Src, "^[a-z]{2,3}$")))
-            return I18n.Of("INVALID_LANGUAGE_CODE", "Mã ngôn ngữ không hợp lệ");
-        if (!Regex.IsMatch(f.Formats ?? "srt", "^(srt|vtt|ass|txt)(,(srt|vtt|ass|txt))*$")) return I18n.Of("INVALID_SUBTITLE_FORMAT", "Định dạng phụ đề không hợp lệ");
-        if (!Engines.Contains(f.Tts)) return I18n.Of("INVALID_DUBBING_ENGINE", "Engine lồng tiếng không hợp lệ");
-        if (!string.IsNullOrEmpty(f.Voice) && !Regex.IsMatch(f.Voice, @"^[\w.\-]+$")) return I18n.Of("INVALID_VOICE_NAME", "Tên giọng không hợp lệ");
-        if (!string.IsNullOrEmpty(f.Refine) && !Crawler.Providers.ContainsKey(f.Refine)) return I18n.Of("INVALID_PROVIDER", "Provider không hợp lệ");
-        if (!Crawler.IsAiUrl(f.RefineUrl)) return I18n.Of("INVALID_URL", "URL không hợp lệ"); // the key travels with it: https, or this machine
-        if (f.TranslateEngine is not ("local" or "ai") || f.AsrEngine is not ("local" or "api") || (!string.IsNullOrEmpty(f.AsrModel) && !Regex.IsMatch(f.AsrModel, @"^[\w.:/\-]{1,80}$")))
-            return I18n.Of("INVALID_OPTION", "Tuỳ chọn không hợp lệ");
-        if ((f.TranslateEngine == "ai" || f.AsrEngine == "api" || f.Dub && f.Tts == "api") && string.IsNullOrEmpty(f.Refine)) return I18n.Of("AI_ENGINE_NEEDS_PROVIDER", "Bộ máy AI cần chọn nhà cung cấp AI ở Hệ thống → Dịch & xuất file");
-        // only these have the OpenAI-compatible /audio endpoints (ai_engines.AUDIO): say it before the job runs, not after transcribing
-        if ((f.AsrEngine == "api" || f.Dub && f.Tts == "api") && f.Refine is not ("openai" or "groq")) return I18n.Of("AI_AUDIO_PROVIDER_UNSUPPORTED", "Nhà cung cấp AI này chưa dùng được cho âm thanh: chọn OpenAI, Groq hoặc máy chủ tương thích OpenAI trên máy này");
-        // Groq's only speech model reads English (ai_engines.ENGLISH_ONLY): refuse before transcribing and translating, not at the dub step
-        if (f.Dub && f.Tts == "api" && f.Refine == "groq" && f.Tgt != "en") return I18n.Of("AI_VOICE_LANGUAGE_UNSUPPORTED", "Giọng đọc AI mặc định của nhà cung cấp này chỉ đọc tiếng Anh: hãy chọn OpenAI hoặc một bộ máy đọc trên máy");
-        if (f.Dub && f.Tts == "api" && string.IsNullOrWhiteSpace(f.Voice)) return I18n.Of("AI_VOICE_NAME_NEEDED", "Giọng đọc bằng AI cần tên giọng (ví dụ alloy với OpenAI, troy với Groq)"); // ai_engines.Speech has no default voice
-        if (f.Dub && f.Tts is "vieneu" or "vieneu-rust" && f.Tgt != "vi") return I18n.Of("VIENEU_VIETNAMESE_ONLY", "VieNeu chỉ đọc tiếng Việt: hãy chọn bộ máy đọc khác cho ngôn ngữ này"); // tts.Vieneu: Vietnamese G2P only, and the Rust exe reads Vietnamese too
-        if (f.AsrEngine == "api" && string.IsNullOrEmpty(f.Src)) return I18n.Of("AI_STT_NEEDS_SOURCE_LANGUAGE", "Nhận dạng giọng nói bằng AI cần chọn ngôn ngữ nguồn");
-        if (!ValidExportDir(f.ExportDir)) return I18n.Of("EXPORT_DIR_MUST_SUBFOLDER_NAME_ABSOLUTE", "export_dir phải là tên thư mục con hoặc đường dẫn tuyệt đối trên máy (không UNC, không ..)");
-        if (!string.IsNullOrEmpty(f.Agents))
-        {
-            try { var a = System.Text.Json.JsonSerializer.Deserialize<string[]>(f.Agents); if (a is null || a.Length > 5 || f.Agents.Length > 24000 /* Windows command line limit */ || a.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 8000)) return I18n.Of("AGENT_AT_MOST_5_STEPS_EACH", "Agent: tối đa 5 bước, mỗi lệnh 1–8000 ký tự, tổng không quá 24000"); }
-            catch (System.Text.Json.JsonException) { return I18n.Of("AGENT_INVALID_COMMAND_LIST", "Agent: danh sách lệnh không hợp lệ"); }
-            if (string.IsNullOrEmpty(f.Refine)) return I18n.Of("AGENT_NEEDS_AI_PROVIDER_SELECTED_GENERAL", "Agent cần chọn nhà cung cấp AI ở Hệ thống → Dịch & xuất file");
-        }
-        if (!string.IsNullOrEmpty(f.SubBg) && !Regex.IsMatch(f.SubBg, "^#[0-9a-fA-F]{6}$")) return I18n.Of("INVALID_SUBTITLE_BACKGROUND_COLOR", "Màu nền phụ đề không hợp lệ");
-        if (f.SubSize != 0 && f.SubSize is < 8 or > 72) return I18n.Of("FONT_SIZE_FROM_8_72", "Cỡ chữ từ 8 đến 72");
-        if (!string.IsNullOrEmpty(f.SubColor) && !Regex.IsMatch(f.SubColor, "^#[0-9a-fA-F]{6}$")) return I18n.Of("INVALID_TEXT_COLOR", "Màu chữ không hợp lệ");
-        if (ValidateSubStyle(f) is { } badStyle) return badStyle;
-        if (f.Glossary is { Length: > 5000 }) return I18n.Of("GLOSSARY_TOO_LONG_MAX_5000_CHARACTERS", "Bảng thuật ngữ quá dài (tối đa 5000 ký tự)");
-        if (f.FitDub && string.IsNullOrEmpty(f.Refine)) return I18n.Of("SHORTENING_SENTENCES_REQUIRES_AI_PROVIDER_GENERAL", "Rút gọn câu cần chọn nhà cung cấp AI ở Hệ thống → Dịch & xuất file");
-        if (!double.IsFinite(f.SubBgOpacity) || f.SubBgOpacity is < 0 or > 1) return I18n.Of("BACKGROUND_OPACITY_MUST_BETWEEN_0_1", "Độ đậm nền phải từ 0 đến 1");
-        if (f.Speakers is < 1 or > 6) return I18n.Of("NUMBER_SPEAKERS_MUST_1_6", "Số người nói phải từ 1 đến 6");
-        if (!string.IsNullOrEmpty(f.SpeakerVoices) && !Regex.IsMatch(f.SpeakerVoices, @"^[1-6]=(sapi|piper|xtts|vieneu-rust|vieneu)(:[\w.\-]+)?(,[1-6]=(sapi|piper|xtts|vieneu-rust|vieneu)(:[\w.\-]+)?)*$")) return I18n.Of("INVALID_VOICE_PER_ROLE", "Giọng theo vai không hợp lệ");
-        if (!string.IsNullOrEmpty(f.Vertical) && f.Vertical is not ("blur" or "crop")) return I18n.Of("INVALID_VERTICAL_FRAME_STYLE", "Kiểu khung dọc không hợp lệ");
-        if (!string.IsNullOrEmpty(f.LogoPos) && f.LogoPos is not ("tl" or "tr" or "bl" or "br")) return I18n.Of("INVALID_LOGO_POSITION", "Vị trí logo không hợp lệ");
-        if (f.LogoOpacity is < 0 or > 1) return I18n.Of("LOGO_OPACITY_MUST_BETWEEN_0_1", "Độ mờ logo phải từ 0 đến 1");
-        if (!string.IsNullOrEmpty(f.OcrRegion) && !Regex.IsMatch(f.OcrRegion, @"^(0(\.\d{1,4})?|1(\.0+)?)(,(0(\.\d{1,4})?|1(\.0+)?)){3}$")) return I18n.Of("INVALID_TEXT_AREA", "Vùng chữ không hợp lệ");
-        if (!string.IsNullOrEmpty(f.Clip) && !Regex.IsMatch(f.Clip, @"^(\d{1,5}(:\d{1,2}){0,2}(\.\d+)?)?-(\d{1,5}(:\d{1,2}){0,2}(\.\d+)?)?$")) return I18n.Of("INVALID_SEGMENT_E_G_0_30", "Đoạn cắt không hợp lệ (vd 0-30 hoặc 1:00-2:30)");
-        if (f.ExportName is { Length: > 150 }) return I18n.Of("EXPORT_NAME_TOO_LONG", "export_name quá dài");
-        if (!string.IsNullOrEmpty(f.VoiceFx))
-        {
-            try { if (f.VoiceFx.Length > 600 || System.Text.Json.Nodes.JsonNode.Parse(f.VoiceFx) is not System.Text.Json.Nodes.JsonObject) return I18n.Of("VOICE_EFFECT_NOT_VALID", "Giọng đổi không hợp lệ"); }
-            catch (System.Text.Json.JsonException) { return I18n.Of("VOICE_EFFECT_NOT_VALID", "Giọng đổi không hợp lệ"); }
-        }
-        return null;
-    }
-
-    /// <summary>The 2.1 subtitle style fields, checked apart so Shorts and the workflow can reuse the same words (plan §5).
-    /// A font is a family name, never a path; every number is finite before its range test, so NaN cannot slip through a comparison.</summary>
-    internal static I18nText? ValidateSubStyle(JobSettings f)
-    {
-        if (!string.IsNullOrEmpty(f.SubFont) && !Regex.IsMatch(f.SubFont, @"^[\p{L}\p{N} .\-_]{1,80}$")) return I18n.Of("INVALID_SUBTITLE_FONT", "Tên phông chữ phụ đề không hợp lệ");
-        if (f.SubAlign != 0 && f.SubAlign is < 1 or > 9) return I18n.Of("INVALID_SUBTITLE_ALIGN", "Vị trí phụ đề phải từ 1 đến 9");
-        if (f.SubMarginV is < 0 or > 35) return I18n.Of("INVALID_SUBTITLE_MARGIN", "Lề dọc phụ đề phải từ 0 đến 35%");
-        if (f.SubOutline is { } ol && (!double.IsFinite(ol) || ol is < 0 or > 6)) return I18n.Of("INVALID_SUBTITLE_OUTLINE", "Độ dày viền phụ đề phải từ 0 đến 6");
-        if (!string.IsNullOrEmpty(f.SubOutlineColor) && !Regex.IsMatch(f.SubOutlineColor, "^#[0-9a-fA-F]{6}$")) return I18n.Of("INVALID_SUBTITLE_OUTLINE_COLOR", "Màu viền phụ đề không hợp lệ");
-        if (f.SubShadow is { } sh && (!double.IsFinite(sh) || sh is < 0 or > 6)) return I18n.Of("INVALID_SUBTITLE_SHADOW", "Độ đổ bóng phụ đề phải từ 0 đến 6");
-        if (!double.IsFinite(f.SubSpacing) || f.SubSpacing is < 0 or > 10) return I18n.Of("INVALID_SUBTITLE_SPACING", "Độ giãn chữ phải từ 0 đến 10");
-        if (!string.IsNullOrEmpty(f.SubEffect) && f.SubEffect is not ("fade" or "pop" or "slide" or "glow" or "typewriter" or "highlight")) return I18n.Of("INVALID_SUBTITLE_EFFECT", "Hiệu ứng phụ đề không hợp lệ");
-        if (!string.IsNullOrEmpty(f.SubHighlightColor) && !Regex.IsMatch(f.SubHighlightColor, "^#[0-9a-fA-F]{6}$")) return I18n.Of("INVALID_SUBTITLE_HIGHLIGHT_COLOR", "Màu nhấn từ không hợp lệ");
-        return null;
-    }
-
-    /// <summary>The whole subtitle style, the four pre-2.1 fields included: what Shorts validates on a shared style before
-    /// cutting (plan §5.1). Validate() above checks the same four inside its longer list; the words are one and the same.</summary>
-    internal static I18nText? ValidateStyleAll(JobSettings f)
-    {
-        if (!string.IsNullOrEmpty(f.SubBg) && !Regex.IsMatch(f.SubBg, "^#[0-9a-fA-F]{6}$")) return I18n.Of("INVALID_SUBTITLE_BACKGROUND_COLOR", "Màu nền phụ đề không hợp lệ");
-        if (f.SubSize != 0 && f.SubSize is < 8 or > 72) return I18n.Of("FONT_SIZE_FROM_8_72", "Cỡ chữ từ 8 đến 72");
-        if (!string.IsNullOrEmpty(f.SubColor) && !Regex.IsMatch(f.SubColor, "^#[0-9a-fA-F]{6}$")) return I18n.Of("INVALID_TEXT_COLOR", "Màu chữ không hợp lệ");
-        if (!double.IsFinite(f.SubBgOpacity) || f.SubBgOpacity is < 0 or > 1) return I18n.Of("BACKGROUND_OPACITY_MUST_BETWEEN_0_1", "Độ đậm nền phải từ 0 đến 1");
-        return ValidateSubStyle(f);
-    }
+    // Validate, ValidateSubStyle and ValidateStyleAll moved to JobValidator; Blank moved there too
 
     /// <summary>The downloadable parts (Modules.cs) a video job uses.</summary>
     static string[] Parts(JobSettings f) => JobRunner.PartsOf(Opts(f, null, null));
 
-    static bool ValidExportDir(string? d) =>
-        string.IsNullOrEmpty(d) || (Path.IsPathFullyQualified(d) ? LocalPath.Ok(d) && !d.Split('\\', '/').Contains("..") : Regex.IsMatch(d, @"^[\w][\w .\-]*$"));
+    // ComicExtensions moved to JobValidator
 
     bool Local => HttpContext.Connection.RemoteIpAddress is { } ip && System.Net.IPAddress.IsLoopback(ip) && !LocalOnlyAttribute.Passed(Request);
 
@@ -203,13 +125,13 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
     void FillKey(JobSettings f) => f.RefineKey = prefs.KeyFor(HttpContext, f.Refine, f.RefineUrl, f.RefineKey);
 
     /// <summary>local_path must be an absolute, existing, non-UNC path and the request must come from this machine.</summary>
-    I18nText? CheckLocal(string path, bool folderOk, params string[] exts)
+    I18nText? CheckLocal(string path, bool folderOk, IReadOnlySet<string>? exts = null)
     {
         if (!Local) return I18n.Of("LOCAL_FILE_PATHS_CAN_ONLY_USED", "Chỉ dùng được đường dẫn trên máy khi truy cập từ chính máy này");
         if (!LocalPath.Ok(path) || path.Split('\\', '/').Contains("..")) return I18n.Of("INVALID_SOURCE_PATH", "Đường dẫn nguồn không hợp lệ");
         if (Directory.Exists(path)) return folderOk ? null : I18n.Of("FILE_REQUIRED_NOT_FOLDER", "Cần một file, không phải thư mục");
         if (!System.IO.File.Exists(path)) return I18n.Of("SOURCE_PATH_NOT_FOUND", "Không tìm thấy đường dẫn nguồn");
-        return exts.Length == 0 || exts.Contains(Path.GetExtension(path).ToLowerInvariant()) ? null : I18n.Of("UNSUPPORTED_FILE_TYPE", "Loại file không được hỗ trợ");
+        return exts is null || exts.Contains(Path.GetExtension(path)) ? null : I18n.Of("UNSUPPORTED_FILE_TYPE", "Loại file không được hỗ trợ");
     }
 
     /// <summary>A folder anywhere on this machine is for the person at it, like local_path; others get sub-folders of the export root.</summary>
@@ -240,8 +162,8 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
         if (setup.State != "ready") return I18n.Reply(503, setup.MessageInfo);
         var localSrc = !string.IsNullOrEmpty(f.LocalPath);
         if (!localSrc && (f.File is null || f.File.Length == 0)) return I18n.Bad("MISSING_VIDEO_FILE", "Thiếu file video");
-        if ((Validate(f) ?? CheckExport(f.ExportDir)) is { } bad) return I18n.Bad(bad);
-        if (localSrc && CheckLocal(f.LocalPath!, false, ".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v", ".flv", ".wmv", ".mp3", ".wav", ".m4a") is { } badSrc) return I18n.Bad(badSrc);
+        if ((JobValidator.Validate(f) ?? CheckExport(f.ExportDir)) is { } bad) return I18n.Bad(bad);
+        if (localSrc && CheckLocal(f.LocalPath!, false, MediaTypes.VideoExtensions) is { } badSrc) return I18n.Bad(badSrc);
         if (localSrc && JobRunner.MediaKind(f.LocalPath!) is null) return I18n.Bad(JobRunner.NotMedia()); // by what it holds: the name alone lets a list of files in
         if (await runner.MissingAsync(Parts(f)) is { } missing) return I18n.Conflict(missing);
 
@@ -289,9 +211,9 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
     public async Task<IActionResult> CreateScript([FromBody] ScriptRequest f)
     {
         if (setup.State != "ready") return I18n.Reply(503, setup.MessageInfo);
-        if (Blank(f.Script)) return I18n.Bad("SCRIPT_IS_EMPTY", "Kịch bản trống");
+        if (JobValidator.Blank(f.Script)) return I18n.Bad("SCRIPT_IS_EMPTY", "Kịch bản trống");
         if (f.Script.Length > 200_000) return I18n.Bad("SCRIPT_IS_TOO_LONG", "Kịch bản quá dài");
-        if ((Validate(f) ?? CheckExport(f.ExportDir)) is { } bad) return I18n.Bad(bad);
+        if ((JobValidator.Validate(f) ?? CheckExport(f.ExportDir)) is { } bad) return I18n.Bad(bad);
         if (f.EmotionStrength is < 0 or > 2) return I18n.Bad("EMOTION_INTENSITY_0_2", "Cường độ cảm xúc 0–2");
         if (f.Gap is < 0 or > 5) return I18n.Bad("PAUSE_0_5_SECONDS", "Khoảng nghỉ 0–5 giây");
         // every role: name=engine[:voice]; names/voices restricted so nothing odd reaches the command line
@@ -315,7 +237,7 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
     {
         if (setup.State != "ready") return I18n.Reply(503, setup.MessageInfo);
         f.Src = string.IsNullOrEmpty(f.Src) ? "en" : f.Src;
-        if (Validate(f) is { } bad) return I18n.Bad(bad);
+        if (JobValidator.Validate(f) is { } bad) return I18n.Bad(bad);
         return Ok(Dto(runner.StartPrefetch(Guid.NewGuid().ToString("N")[..12], f.Src, f.Tgt, f.Model)));
     }
 
@@ -327,8 +249,8 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
         var localSrc = !string.IsNullOrEmpty(f.LocalPath);
         if (f.Files.Count == 0 && !localSrc) return I18n.Bad("NO_IMAGE_YET", "Chưa có ảnh");
         f.Src = string.IsNullOrEmpty(f.Src) ? "ja" : f.Src;
-        if ((Validate(f) ?? CheckExport(f.ExportDir)) is { } bad) return I18n.Bad(bad);
-        if (localSrc && CheckLocal(f.LocalPath!, true, ".zip", ".cbz") is { } badSrc) return I18n.Bad(badSrc);
+        if ((JobValidator.Validate(f) ?? CheckExport(f.ExportDir)) is { } bad) return I18n.Bad(bad);
+        if (localSrc && CheckLocal(f.LocalPath!, true, JobValidator.ComicExtensions) is { } badSrc) return I18n.Bad(badSrc);
         if (f.OcrEngine is not ("auto" or "easyocr" or "rapidocr" or "manga-ocr" or "ai") || f.Clean is not ("auto" or "cv2" or "lama") || f.Kind is not ("comic" or "photo" or "document")) return I18n.Bad("INVALID_OPTION", "Tuỳ chọn không hợp lệ");
         if (f.OcrEngine == "ai" && string.IsNullOrEmpty(f.Refine)) return I18n.Bad("AI_ENGINE_NEEDS_PROVIDER", "Bộ máy AI cần chọn nhà cung cấp AI ở Hệ thống → Dịch & xuất file"); // ai translation: Validate
         // "auto" falls back to EasyOCR / OpenCV when manga-ocr / LaMa are missing
@@ -364,7 +286,7 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
         clean = string.IsNullOrEmpty(clean) ? "auto" : clean;
         if (clean is not ("auto" or "cv2" or "lama")) return I18n.Bad("INVALID_OPTION", "Tuỳ chọn không hợp lệ");
         if (clean == "lama" && await runner.MissingAsync("lama") is { } missing) return I18n.Conflict(missing);
-        if (!ValidExportDir(exportDir)) return I18n.Bad("INVALID_EXPORT_DIR", "export_dir không hợp lệ");
+        if (!LocalPath.ValidExportDir(exportDir)) return I18n.Bad("INVALID_EXPORT_DIR", "export_dir không hợp lệ");
         if (CheckExport(exportDir) is { } notHere) return I18n.Bad(notHere);
 
         var jid = Guid.NewGuid().ToString("N")[..12];
@@ -389,7 +311,7 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
         if (file is null || file.Length == 0) return I18n.Bad("MISSING_AUDIO_VIDEO_FILE", "Thiếu file âm thanh/video");
         if (!Regex.IsMatch(name ?? "", @"^[\w][\w.\-]{0,40}$")) return I18n.Bad("VOICE_NAME_MAY_CONTAIN_ONLY_LETTERS", "Tên giọng chỉ gồm chữ, số, _ - . (tối đa 41 ký tự)");
         if (Directory.Exists(Path.Combine(runner.VoicesDir, name))) return I18n.Conflict("VOICE_ALREADY_EXISTS", $"Giọng '{name}' đã tồn tại", name);
-        if (!Models.Contains(model)) return I18n.Bad("INVALID_MODEL", "Model không hợp lệ");
+        if (!JobValidator.Models.Contains(model)) return I18n.Bad("INVALID_MODEL", "Model không hợp lệ");
         if (!string.IsNullOrEmpty(lang) && !Regex.IsMatch(lang, "^[a-z]{2,3}$")) return I18n.Bad("INVALID_LANGUAGE_CODE", "Mã ngôn ngữ không hợp lệ");
         if (!string.IsNullOrEmpty(ranges) && !Regex.IsMatch(ranges, @"^[\d:.,;\s\-]+$")) return I18n.Bad("INVALID_TIME_RANGE_E_G_00", "Khoảng thời gian không hợp lệ (vd 00:10-01:30,03:00-04:10)");
         if (isolate && await runner.MissingAsync("separate") is { } missing) return I18n.Conflict(missing);
@@ -436,7 +358,7 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
         if (setup.State != "ready") return I18n.Reply(503, setup.MessageInfo);
         // a pasted share text ("Look at this! https://…") is fine: its first link is taken
         if (DownloadLinks.Find(r.Url ?? "") is not [var link, ..] || !Uri.TryCreate(link, UriKind.Absolute, out var u)) return I18n.Bad("ONLY_HTTP_HTTPS_LINKS_ACCEPTED", "Chỉ nhận link http/https");
-        if ((Validate(r) ?? CheckExport(r.ExportDir)) is { } bad) return I18n.Bad(bad);
+        if ((JobValidator.Validate(r) ?? CheckExport(r.ExportDir)) is { } bad) return I18n.Bad(bad);
         if (r.Dub && r.Tts is "xtts" or "vieneu" && !HasProfile(r.Voice)) return r.Tts == "xtts" ? I18n.Bad("XTTS_NEEDS_TRAINED_VOICE_VOICES_TAB", "XTTS cần một giọng đã train (Giọng → Tạo giọng) hoặc dùng endpoint upload") : I18n.Bad("TRAINED_VOICE_NEEDED_VOICES_TAB", "Cần một giọng đã train (Giọng → Tạo giọng) hoặc dùng endpoint upload");
         if (r.Dub && r.Tts == "piper" && string.IsNullOrEmpty(r.Voice)) return I18n.Bad("PIPER_NEEDS_A_VOICE_NAME", "Piper cần tên giọng");
         if (await runner.MissingAsync(Parts(r)) is { } missing) return I18n.Conflict(missing);
@@ -479,8 +401,7 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
     public record Line(double Start, double End, string? Source, string? Text);
     public record RenderRequest(List<Line> Segments);
 
-    /// <summary>Nothing to read or show: Python's strip() drops \x1c–\x1f, which C#'s IsNullOrWhiteSpace keeps as text, and other control characters say nothing either.</summary>
-    internal static bool Blank(string? s) => s is null || s.All(c => char.IsWhiteSpace(c) || char.IsControl(c));
+    // Blank moved to JobValidator
 
     /// <summary>Second half of "review first": render the video from the edited lines, with the options of the reviewed job.</summary>
     [HttpPost("{id}/render"), RequestSizeLimit(5_000_000)]
@@ -493,11 +414,11 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
             return I18n.NotFound("DRAFT_NOT_FOUND_WAS_SERVER_RESTARTED", "Không tìm thấy bản nháp (server đã khởi động lại?)");
         if (r.Segments is not { Count: > 0 and <= 5000 } || r.Segments.Any(x => x.Start < 0 || x.End <= x.Start || x.Text is { Length: > 2000 } || x.Source is { Length: > 4000 }))
             return I18n.Bad("INVALID_SUBTITLE_LINE_LIST_START_TIME", "Danh sách dòng phụ đề không hợp lệ (mốc bắt đầu phải nhỏ hơn mốc kết thúc)");
-        if (r.Segments.All(x => Blank(x.Text))) return I18n.Bad("NO_SUBTITLE_LINES_LEFT", "Không còn dòng phụ đề nào");
+        if (r.Segments.All(x => JobValidator.Blank(x.Text))) return I18n.Bad("NO_SUBTITLE_LINES_LEFT", "Không còn dòng phụ đề nào");
         // a line past the end of the video would become that much silence before its voice (ffmpeg adelay): hours of work for a typo.
         // A second's slack for the end, which speech recognition may round past the last frame; no length known: a day at most
         double? length = null;
-        try { length = await runner.MediaSeconds(j.Video!); } catch (Exception e) when (e is not OperationCanceledException) { }
+        try { length = await runner.MediaSeconds(j.Video!); } catch (Exception e) when (e is not OperationCanceledException) { length = null; }
         if (r.Segments.Any(x => x.End > (length is { } l ? l + 1 : 24 * 3600) || x.Start >= (length ?? double.MaxValue)))
             return I18n.Bad("INVALID_SUBTITLE_LINE_LIST_START_TIME", "Danh sách dòng phụ đề không hợp lệ (mốc bắt đầu phải nhỏ hơn mốc kết thúc)");
         var account = o.Dub && o.Tts == "api" || o.Ocr && o.TranslateEngine == "ai" ? o.Refine : null;
@@ -519,7 +440,7 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
     {
         if (setup.State != "ready") return I18n.Reply(503, setup.MessageInfo);
         if (!runner.Jobs.TryGetValue(id, out var j) || j.Options is not { Dub: true } o) return I18n.NotFound("THIS_JOB_HAS_NO_DUBBING", "Job này không lồng tiếng");
-        if (Blank(r.Text) || r.Text.Length > 2000) return I18n.Bad("TEXT_READ_1_2000_CHARACTERS", "Câu cần đọc: 1–2000 ký tự");
+        if (JobValidator.Blank(r.Text) || r.Text.Length > 2000) return I18n.Bad("TEXT_READ_1_2000_CHARACTERS", "Câu cần đọc: 1–2000 ký tự");
         if (OwnersKey(o.Tts == "api" ? o.Refine : null) is { } notHere) return notHere;
         try { return File(await runner.Say(j, o, r.Text, ct), "audio/wav"); }
         catch (Exception e) when (e is not OperationCanceledException) { return I18n.Reply(500, I18n.From(e)); }
@@ -542,46 +463,8 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
     /// Answer: title and description (the YouTube text: what older callers read), platforms {name: {title, description, tags, cutTitle, cutDescription}}, mode "local" | "ai", lang.
     /// </summary>
     [HttpPost("{id}/metadata"), LocalOnly, RequestSizeLimit(20_000)]
-    public async Task<IActionResult> Metadata(string id, [FromBody] MetadataRequest r, CancellationToken ct)
-    {
-        if (!runner.Jobs.TryGetValue(id, out var j) || !j.Files.TryGetValue("srt", out var name)) return I18n.NotFound("JOB_HAS_NO_SUBTITLES", "Job không có phụ đề");
-        var ai = !string.IsNullOrEmpty(r.Provider);
-        if (ai && !Crawler.Providers.ContainsKey(r.Provider!)) return I18n.Bad("CHOOSE_AI_PROVIDER_GENERAL_SETTINGS", "Chọn nhà cung cấp AI ở Hệ thống → Dịch & xuất file");
-        if (!Crawler.IsAiUrl(r.Url)) return I18n.Bad("AI_BASE_URL_MUST_HTTPS_LOCALHOST", "Base URL của AI phải là https (hoặc localhost)");
-        var platforms = (r.Platforms is { Length: > 0 } ? r.Platforms : PostText.Limits.Select(l => l.Platform).ToArray()).Where(p => PostText.For(p) is not null).Distinct().ToArray();
-        if (platforms.Length == 0) return I18n.Bad("INVALID_OPTION", "Tuỳ chọn không hợp lệ");
-        var tgt = string.IsNullOrEmpty(j.Tgt) ? "vi" : j.Tgt;
-        var srt = await System.IO.File.ReadAllTextAsync(Path.Combine(runner.DataDir, id, "out", name), ct);
-        var local = PostText.Suggest(srt, Path.GetFileNameWithoutExtension(j.Stem ?? ""), tgt);
-        string? aiError = null;
-        Dictionary<string, PostText.Variant>? made = null;
-        var lang = tgt;
-        if (ai)
-        {
-            lang = r.Lang is "vi" or "en" or "zh" ? r.Lang : tgt;
-            var text = PostText.Spoken(srt);
-            if (text.Length > 8000) text = text[..8000];
-            try
-            {
-                var answer = await Crawler.Chat(new(r.Provider!, r.Model, r.Url, prefs.KeyFor(HttpContext, r.Provider, r.Url, r.Key), ""), PostText.Prompt(lang, platforms, text), ct);
-                made = PostText.ReadAnswer(answer, platforms).ToDictionary(x => x.Key, x => PostText.Fit(x.Key, x.Value.Title, x.Value.Body, x.Value.Tags));
-            }
-            catch (Exception e) when (e is not OperationCanceledException)
-            {
-                if (!r.Fallback) return I18n.Reply(502, "AI_DID_NOT_ANSWER_CORRECTLY", "AI không trả lời đúng: " + e.Message, e.Message);
-                aiError = e.Message; lang = tgt;
-            }
-        }
-        made ??= platforms.ToDictionary(p => p, p => PostText.Fit(p, local.Title, local.Body, local.Tags));
-        var main = made.TryGetValue("youtube", out var yt) ? yt : made.Values.First();
-        return Ok(new
-        {
-            title = main.Title.Length > 0 ? main.Title : PostText.Cut(local.Title, 100, false, true),
-            description = main.Description,
-            mode = made is not null && ai && aiError is null ? "ai" : "local", lang, aiError,
-            platforms = made.ToDictionary(x => x.Key, x => new { title = x.Value.Title, description = x.Value.Description, tags = x.Value.Tags, cutTitle = x.Value.CutTitle, cutDescription = x.Value.CutDescription }),
-        });
-    }
+    public Task<IActionResult> Metadata(string id, [FromBody] MetadataRequest r, CancellationToken ct) =>
+        metadata.Build(id, r, HttpContext, ct);
 
     /// <summary>The one watermark image kept by the app.</summary>
     [HttpGet("/api/logo")]
@@ -668,23 +551,4 @@ public class JobsController(JobRunner runner, SetupService setup, PrefStore pref
     object Dto(Job j) => new { id = j.Id, status = j.Status, step = j.Step, stepCode = j.StepCode, stepArgs = j.StepArgs,
         error = j.Error, errorCode = j.ErrorCode, errorArgs = j.ErrorArgs, note = j.Note, files = j.Files, exported = Exported(j),
         percent = j.Percent, stepSeconds = j.StepSeconds, dub = j.Dub, review = j.Review, clip = j.Clip };
-}
-
-/// <summary>
-/// An upload is on disk three times at its peak: ASP.NET's copy of the form (in TEMP), the job folder's .raw and our clean copy beside
-/// it (JobRunner.TakeUpload). One whose announced length cannot fit is refused before its body is read, as a direct download is (Downloader).
-/// </summary>
-public class UploadRoomAttribute : Attribute, IResourceFilter
-{
-    public void OnResourceExecuting(ResourceExecutingContext c)
-    {
-        if (c.HttpContext.Request.ContentLength is not long length) return;
-        var runner = c.HttpContext.RequestServices.GetRequiredService<JobRunner>();
-        var temp = Environment.GetEnvironmentVariable("ASPNETCORE_TEMP") is { Length: > 0 } t ? t : Path.GetTempPath();
-        var together = string.Equals(Path.GetPathRoot(Path.GetFullPath(temp)), Path.GetPathRoot(Path.GetFullPath(runner.DataDir)), StringComparison.OrdinalIgnoreCase);
-        if (together ? runner.FreeSpace(runner.DataDir) < 3 * length : runner.FreeSpace(runner.DataDir) < 2 * length || runner.FreeSpace(temp) < length)
-            c.Result = I18n.Reply(507, JobRunner.NoSpace);
-    }
-
-    public void OnResourceExecuted(ResourceExecutedContext c) { }
 }

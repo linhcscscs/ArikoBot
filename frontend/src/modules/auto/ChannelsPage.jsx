@@ -1,14 +1,14 @@
 /* Channel watch: channels and playlists checked on a schedule, their new videos listed, an action for each new one if chosen. */
 import { tx, fromServer, named } from '../../i18n/core.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useApp } from '../../context.jsx';
+import { useApp } from '../../state/AppContext.jsx';
 import { api } from '../../lib/api.js';
 import { Card, Field, Select, Text, Check, Msg, Wide, withCurrent } from '../../components/ui.jsx';
 import Progress from '../../components/Progress.jsx';
 import { JOB_STARTED } from '../../components/job.jsx';
 import ExcelBar from '../../components/ExcelBar.jsx';
+import { when } from '../../lib/format.js';
 
-const when = t => t ? new Date(t).toLocaleString(document.documentElement.lang || 'vi') : ''; // as the page's language writes it, not the browser's
 const RUN = { queued: 'WAITING', running: 'RUNNING', ok: 'DONE_2', error: 'ERROR_2' };
 const wrap = { overflowWrap: 'anywhere' }; // a link without a name must not push the buttons out of the card
 // a select cannot wrap its text: the action list is as wide as its choice ("Run workflow: <name>"), under the minutes in one column, and the two buttons go one under the other when the row is short of room

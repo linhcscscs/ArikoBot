@@ -2,17 +2,21 @@
 
 ## 1. Dùng bộ cài (không cần cài gì thêm)
 
-**Cách nhanh:** tải [VideoTranslator-WebSetup.exe](https://github.com/linhcscscs/ArikoBot/raw/installer/VideoTranslator-WebSetup.exe) (nhánh `installer`) và chạy: nó tải bản phát hành mới nhất, kiểm tra SHA-256 từng file rồi cài. Repo riêng tư nên lúc bắt đầu cài nó hỏi GitHub token chỉ đọc (quyền Contents = Read-only); token được lưu mã hoá trên máy (`%LOCALAPPDATA%\VideoTranslator\github.key`), app dùng lại để cập nhật. Chương trình không chứa sẵn token nào.
+**Cách nhanh:**
+- **Bản Chuẩn (Electron):** tải [ArikoBot-WebSetup.exe](https://github.com/linhcscscs/ArikoBot/raw/installer/ArikoBot-WebSetup.exe) (nhánh `installer`).
+- **Bản Rust Native (GPUI + WGC Capture, nhẹ hơn, không cần Electron):** tải [ArikoBot-Rust-Setup.exe](https://github.com/linhcscscs/ArikoBot/raw/installer/ArikoBot-Rust-Setup.exe) (tự cài `rust + native + capture` và truyền `/RUST`).
+
+Cả hai bản đều tải bản phát hành mới nhất, kiểm tra SHA-256 từng file rồi cài. Repo riêng tư nên lúc bắt đầu cài nó hỏi GitHub token chỉ đọc (quyền Contents = Read-only); token được lưu mã hoá trên máy (`%LOCALAPPDATA%\VideoTranslator\github.key`), app dùng lại để cập nhật. Chương trình không chứa sẵn token nào.
 
 **Cách thủ công:**
 
 1. Mở trang [Releases](https://github.com/linhcscscs/ArikoBot/releases) (repo riêng tư: cần tài khoản có quyền).
-2. Tải **tất cả** file của một bản phát hành vào cùng một thư mục: `VideoTranslator-Setup.exe`, `release.json`, các file `app.zip.*`, `ui.zip.*`, `runtime.zip.*` (thêm `desktop.zip.*`, `gpu.zip.*` nếu cần).
-3. Chạy `VideoTranslator-Setup.exe`, chọn thư mục cài, xuất, nhập (Enter = mặc định).
-   - Bộ cài là cửa sổ: chọn thư mục và thành phần. `desktop.zip.001…` (cửa sổ riêng, tuỳ chọn) bỏ bằng `/NODESKTOP`.
-   - Bắt buộc: `release.json` và các file `app.zip.*`, `ui.zip.*`, `runtime.zip.*`.
-   - `gpu.zip.001…` là gói tuỳ chọn cho máy có card NVIDIA (nhận dạng giọng nói nhanh hơn nhiều). Mặc định không chọn (có thể tải sau ở lần mở đầu tiên); thiếu gói này app chạy bằng CPU. Trình tải web chỉ tải khi được chọn (`/GPU`). Muốn thêm sau: đặt các file đó cạnh bộ cài và chạy lại.
-   - Cài im lặng: `VideoTranslator-Setup.exe /S /D=D:\VT /EXPORT=D:\Out /IMPORT=D:\In`
+2. Tải **tất cả** file của một bản phát hành vào cùng một thư mục: `ArikoBot-Setup.exe`, `release.json`, các file `app.zip.*`, `ui.zip.*`, `runtime.zip.*` (thêm `desktop.zip.*`, `gpu.zip.*` nếu cần).
+3. Chạy `ArikoBot-Setup.exe`, chọn thư mục cài, xuất, nhập (Enter = mặc định).
+   - Bộ cài là cửa sổ: chọn thư mục, cấu hình (**Chuẩn (Electron)** / **Rust Native** / **Trình duyệt**) và thành phần. `desktop.zip.001…` bỏ bằng `/NODESKTOP`; bật cấu hình Rust Native bằng `/RUST` (hoặc `/EDITION=rust`).
+   - Bắt buộc: `release.json` và các file `app.zip.*`, `ui.zip.*`, `runtime.zip.*`, `rust.zip.*`.
+   - Tuỳ chọn: `desktop.zip.*` (Electron), `native.zip.*` (cửa sổ Rust GPUI), `capture.zip.*` (quay/chụp màn hình WGC), `voice.zip.*` (đổi giọng), và `gpu.zip.*` (card NVIDIA). Trình tải web chỉ tải gói GPU khi được chọn (`/GPU`). Muốn thêm sau: đặt các file đó cạnh bộ cài và chạy lại, hoặc thêm trong **Hệ thống → Máy & dữ liệu → Thành phần**.
+   - Cài im lặng: `ArikoBot-Setup.exe /S /D=D:\VT /EXPORT=D:\Out /IMPORT=D:\In`
    - Mã thoát (khi chạy `/S`): `0` đã cài; `1` thư mục đưa vào không hợp lệ, chưa đổi gì; `2` chưa cài, nhưng bản trên ổ là một bản nguyên vẹn (bản cũ đã được trả lại, hoặc chưa đổi gì, hoặc đang có một bộ cài khác chạy); `3` chưa cài và chưa trả lại được nguyên bản cũ: câu báo nói cần đổi tên gì hoặc chạy lại.
    - Chỉ một bộ cài chạy một lúc; bộ cài thứ hai dừng ngay, không đổi gì.
 4. Chọn một trong hai lối tắt (dùng chung dữ liệu):
@@ -31,7 +35,7 @@ File exe chưa ký số nên phần mềm diệt virus có thể nhận diện n
 
 ## 2. Chạy từ mã nguồn
 
-Cần: Windows, Python 3.11 trở lên, .NET SDK 10, Rust (cài bằng [rustup](https://rustup.rs); `rust/rust-toolchain.toml` chọn bản GNU nên không cần Visual C++ Build Tools), Node 20.19 trở lên (chỉ để build giao diện). Phần đổi giọng (`rust/voice`) cần thêm MinGW: `winget install BrechtSanders.WinLibs.POSIX.UCRT`; build riêng bằng `tools/build-voice.ps1 [-Test]`.
+Cần: Windows, Python 3.11 trở lên, .NET SDK 10, Rust (cài bằng [rustup](https://rustup.rs); `rust/rust-toolchain.toml` chọn bản GNU nên không cần Visual C++ Build Tools), Node 20.19 trở lên (chỉ để build giao diện). Phần đổi giọng (`rust/voice`) và quay màn hình (`rust/capture`) cần thêm MinGW: `winget install BrechtSanders.WinLibs.POSIX.UCRT`; build riêng bằng `tools/build-voice.ps1 [-Test]` và `tools/build-capture.ps1 [-Test]`. Tạo cả 2 bộ cài web bằng `tools/make-web-setup.ps1 -Edition all` (`standard` | `rust` | `all`).
 
 ```powershell
 git clone https://github.com/linhcscscs/ArikoBot
@@ -93,7 +97,7 @@ Không có DLL thì app vẫn chạy và vẽ chữ như bản cũ; `tests/test_
 
 `publish-release.ps1` chỉ tạo Release khi:
 
-- `release.json` mang đúng phiên bản của `-Tag`, `VideoTranslator-Setup.exe` mới hơn `release.json` (exe cũ hơn nghĩa là lần chạy `make-installer.ps1` dừng giữa chừng), và dung lượng từng module khớp `release.json`.
+- `release.json` mang đúng phiên bản của `-Tag`, `ArikoBot-Setup.exe` mới hơn `release.json` (exe cũ hơn nghĩa là lần chạy `make-installer.ps1` dừng giữa chừng), và dung lượng từng module khớp `release.json`.
 - Cây mã sạch (không có thay đổi chưa commit), HEAD đã có trên remote (đã push).
 - Tag (nếu đã có, ở máy hoặc trên remote) trỏ đúng HEAD. Chưa có tag thì GitHub tạo tag trên chính HEAD.
 
@@ -107,8 +111,8 @@ Bản đã cài trên máy người dùng chỉ phụ thuộc những điều sa
 
 - Địa chỉ repo GitHub và token đọc được repo đó (người dùng nhập lúc cài; lưu mã hoá ở `%LOCALAPPDATA%\VideoTranslator\github.key`).
 - `release.json`: `format`, `version`, `modules.<tên>.{hash,size,files,optional}`. Đổi không tương thích thì tăng `format`, bản cũ sẽ báo cài lại.
-- Tên file: `release.json`, `VideoTranslator-Setup.exe`, `<tên module chữ thường>.zip.NNN`.
+- Tên file: `release.json`, `ArikoBot-Setup.exe`, `<tên module chữ thường>.zip.NNN`.
 - Bộ cài mới phải nhận `/UPDATE /D= /WAIT= /RELAUNCH=` và đọc được `installed.json` cũ.
 - Thư mục `data/` (thiết lập, lịch đăng…) phải đọc được bởi bản mới.
 
-Trình tải web (`VideoTranslator-WebSetup.exe`) coi mọi module trừ `desktop`, `gpu` là bắt buộc. Nếu một bản phát hành làm hỏng chính phần cập nhật thì chỉ còn cách cài lại.
+Trình tải web (`ArikoBot-WebSetup.exe`) coi mọi module trừ `desktop`, `gpu` là bắt buộc. Nếu một bản phát hành làm hỏng chính phần cập nhật thì chỉ còn cách cài lại.

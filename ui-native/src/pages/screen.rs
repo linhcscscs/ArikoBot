@@ -1,8 +1,8 @@
 //! Live screen translation (mirroring frontend/src/modules/translate/ScreenPage.jsx + screen/Region.jsx):
-//! the whole desktop is grabbed with BitBlt (no window/tab picker dialog, as docs/specs/gpui-18.md §3
-//! allows for the native window), the page holds up to eight areas each with its own language pair and
-//! pace, every due area is cropped, JPEG-ed (quality 90, longest side ≤ 1600 px) and posted to
-//! `POST /api/screen`; a fingerprint of a 48×27 grey copy skips frames nobody changed.
+//! the primary monitor is grabbed via Windows Graphics Capture (`capture.exe serve`, replacing GDI BitBlt),
+//! the page holds up to eight areas each with its own language pair and pace, every due area is cropped,
+//! JPEG-ed (quality 90, longest side ≤ 1600 px) and posted to `POST /api/screen`; a fingerprint of a 48×27
+//! grey copy skips frames nobody changed.
 //!
 //! Skipped on purpose (spec §4, "điều kiện SKIP"): the click-through overlay over the desktop. The
 //! gpui window has no click-through option and a transparent always-on-top layer over the user's own
@@ -30,12 +30,10 @@ use image::{Frame, RgbaImage};
 use serde_json::{json, Value};
 
 use crate::capture;
-use crate::kit::{self, request, request_post_bytes, said, tx, tx_with, Method};
+use crate::kit::{self, request, request_post_bytes, said, tx, tx_with, Method, HIDDEN};
 use crate::pages::settings::PROVIDERS;
 use crate::pages::source::{self, CommonSettings, LANGS};
 
-/// A page the menu has left is not drawn: sharing stops once this long has passed.
-const HIDDEN: Duration = Duration::from_secs(7);
 const PREF_KEY: &str = "vt-screen";
 /// ScreenPage.jsx:57 — eight areas at most.
 const AREA_MAX: usize = 8;
@@ -44,7 +42,7 @@ const REGION_W: f32 = 420.0;
 const REGION_H: f32 = 236.0;
 /// A grabbed frame is worth about this many pixels wide (ScreenPage.jsx:35).
 const MAX_SIDE: u32 = 1600;
-/// One BitBlt covers the preview and the due area; the preview refreshes about once a second.
+/// One WGC frame covers the preview and the due area; the preview refreshes about once a second.
 const PREVIEW_EVERY: Duration = Duration::from_millis(1000);
 
 const DELAYS: [(&str, &str); 6] = [
@@ -370,6 +368,7 @@ pub fn new(_window: &mut Window, cx: &mut App) -> AnyView {
         cx.on_app_quit(|page: &mut ScreenPage, _| {
             page.sharing = false;
             page.token += 1;
+            capture::stop_capture_daemon();
             async {}
         })
         .detach();
@@ -486,7 +485,7 @@ impl ScreenPage {
         self.token += 1;
         let token = self.token;
         cx.notify();
-        // the honest guard: a BitBlt probe right now answers whether this machine can share at all
+        // the honest guard: a WGC probe right now answers whether this machine can share at all
         // (off the UI thread, like every later grab)
         cx.spawn(async move |this, cx| {
             let got = cx.background_spawn(async move { capture::grab_desktop() }).await;
@@ -535,6 +534,7 @@ impl ScreenPage {
         }
         self.preview_at = None;
         self.status = None;
+        capture::stop_capture_daemon();
         if was {
             // JSX:67 catches the stop call and forgets
             request(cx, Method::Delete, "/api/screen", |_, _, _| {});
@@ -713,20 +713,6 @@ impl ScreenPage {
 
     // ----------------------------------------------------------------- render
 
-    fn card(&self, title: SharedString, cx: &App) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-    }
-
     fn hint(text: impl IntoElement, cx: &App) -> gpui::Div {
         div().text_sm().text_color(cx.theme().muted_foreground).child(text)
     }
@@ -823,8 +809,7 @@ impl Render for ScreenPage {
         let size_opts: Vec<(String, SharedString)> = SIZES.iter().map(|(v, c)| (v.to_string(), tx(cx, c))).collect();
         let opacity_opts: Vec<(String, SharedString)> = OPACITIES.iter().map(|(v, c)| (v.to_string(), (*c).into())).collect();
 
-        let control_card = self
-            .card(tx(cx, "SCREEN_TO_TRANSLATE"), cx)
+        let control_card = kit::card(cx, Some(tx(cx, "SCREEN_TO_TRANSLATE")))
             .child(
                 Checkbox::new("sc-ai")
                     .checked(self.p.ai && !refine.is_empty())
@@ -1031,8 +1016,7 @@ impl Render for ScreenPage {
             })
             .collect();
 
-        let areas_card = self
-            .card(tx(cx, "AREA_TO_TRANSLATE"), cx)
+        let areas_card = kit::card(cx, Some(tx(cx, "AREA_TO_TRANSLATE")))
             .when(self.sharing, |c| c.child(Self::hint(tx(cx, "DRAG_PICTURE_ADD_AREAS_UP_8"), cx)).child(canvas_box))
             .children(region_rows)
             .when(!self.sharing, |c| c.child(Self::hint(tx(cx, "DRAW_MORE_AREAS_ONCE_SHARING_HAS"), cx)));
@@ -1060,7 +1044,7 @@ impl Render for ScreenPage {
                     .into_any_element()
             })
             .collect();
-        let out_card = self.card(tx(cx, "TRANSLATION"), cx).when(!any_lines, |c| c.child(Self::hint(tx(cx, "NO_TEXT_FOUND_YET"), cx))).children(out_rows);
+        let out_card = kit::card(cx, Some(tx(cx, "TRANSLATION"))).when(!any_lines, |c| c.child(Self::hint(tx(cx, "NO_TEXT_FOUND_YET"), cx))).children(out_rows);
 
         div().flex().flex_col().gap_4().child(control_card).child(areas_card).when(self.sharing, |d| d.child(out_card)).into_any_element()
     }

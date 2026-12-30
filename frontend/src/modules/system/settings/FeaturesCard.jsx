@@ -1,8 +1,8 @@
 /* Switch off what is not used: a whole parent, a group of it, or one feature. A parent shows 'mixed' when only some are on.
    Under each feature: the downloadable parts its `needs` name, their size on disk, Download / Remove. */
 import { tx, named } from '../../../i18n/core.js';
-import { useApp } from '../../../context.jsx';
-import { MODULES } from '../../index.js';
+import { useApp } from '../../../state/AppContext.jsx';
+import { MODULES } from '../../meta.js';
 import { available, isFixed, leaves, state, turnParent } from '../../../lib/features.js';
 import { Card, Check } from '../../../components/ui.jsx';
 import { needs } from '../../../lib/needs.js';

@@ -1,8 +1,14 @@
+using System.Text.RegularExpressions;
+
 /// <summary>Path checks for what comes from a request or an imported file.</summary>
 static class LocalPath
 {
     // judged after GetFullPath: "//host/share" is a network path too, and opening one hands Windows' login to that host
     public static bool Ok(string path) => Path.IsPathFullyQualified(path) && !path.Contains('\0') && !Path.GetFullPath(path).StartsWith(@"\\");
+
+    /// <summary>The export folder: empty, a plain subfolder name, or a full path on this machine; no UNC, no "..".</summary>
+    public static bool ValidExportDir(string? d) => string.IsNullOrEmpty(d)
+        || (Path.IsPathFullyQualified(d) ? Ok(d) && !d.Split('\\', '/').Contains("..") : Regex.IsMatch(d, @"^[\w][\w .\-]*$"));
 
     /// <summary>The folder itself or something inside it ("exports2" is not inside "exports").</summary>
     public static bool Under(string path, string folder) => Slashed(path).StartsWith(Slashed(folder), StringComparison.OrdinalIgnoreCase);

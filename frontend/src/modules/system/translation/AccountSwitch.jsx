@@ -1,6 +1,6 @@
 /* The AI account in use, as one select: in the AI settings and, once there are two accounts to switch between, in the top bar. */
 import { tx, named } from '../../../i18n/core.js';
-import { useApp } from '../../../context.jsx';
+import { useApp } from '../../../state/AppContext.jsx';
 import { PROVIDERS } from '../../../lib/providers.js';
 import { Select } from '../../../components/ui.jsx';
 

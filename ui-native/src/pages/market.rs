@@ -14,7 +14,7 @@ use gpui_component::{
 };
 use serde_json::{json, Value};
 
-use crate::kit::{encode, request, request_bytes, tx, tx_with, Method};
+use crate::kit::{self, chip, encode, request, request_bytes, tx, tx_with, Method};
 use crate::pages::skills::skill_json;
 use crate::pages::source::{clean_skills, now_id, ROLE_ORDER, SKILL_MAX};
 
@@ -311,34 +311,6 @@ impl MarketPage {
 // ----------------------------------------------------------------- render
 
 impl MarketPage {
-    fn card(&self, title: Option<SharedString>, cx: &App) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .when_some(title, |d, t| d.child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(t)))
-    }
-
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
-    }
 
     fn source_card(&self, cx: &mut Context<Self>) -> gpui::Div {
         let theme = cx.theme();
@@ -349,11 +321,11 @@ impl MarketPage {
                 let label: SharedString = format!("{name} (github.com/{repo})").into();
                 let on = *repo == self.repo;
                 let pick = *repo;
-                Self::chip(SharedString::from(format!("mk-src-{pick}")), label, on, cx)
+                chip(SharedString::from(format!("mk-src-{pick}")), label, on, cx)
                     .on_click(cx.listener(move |page, _, _, cx| page.change_repo(pick, cx)))
             })
             .collect();
-        self.card(Some(tx(cx, "OFFICIAL_SKILL_STORE")), cx)
+        kit::card(cx, Some(tx(cx, "OFFICIAL_SKILL_STORE")))
             .child(div().text_xs().text_color(muted).child(tx(cx, "SOURCE")))
             .child(div().flex().flex_wrap().gap_2().children(chips))
             .child(div().text_xs().text_color(muted).child(tx(cx, "FILTER_BY_NAME")))
@@ -381,13 +353,13 @@ impl MarketPage {
             .map(|(role, code)| {
                 let on = self.role == *role;
                 let pick = role.to_string();
-                Self::chip(SharedString::from(format!("mk-role-{role}")), tx(cx, code), on, cx).on_click(cx.listener(move |page, _, _, cx| {
+                chip(SharedString::from(format!("mk-role-{role}")), tx(cx, code), on, cx).on_click(cx.listener(move |page, _, _, cx| {
                     page.role = pick.clone();
                     cx.notify();
                 }))
             })
             .collect();
-        self.card(None, cx)
+        kit::card(cx, None)
             .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(v.name.clone()))
             .when(!v.description.is_empty(), |d| d.child(div().text_xs().text_color(muted).child(v.description.clone())))
             .child(
@@ -463,7 +435,7 @@ impl MarketPage {
                 }
             }
         };
-        self.card(Some(tx(cx, "LIST")), cx).child(body)
+        kit::card(cx, Some(tx(cx, "LIST"))).child(body)
     }
 }
 

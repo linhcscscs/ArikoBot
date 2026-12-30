@@ -20,7 +20,7 @@ use gpui_component::{
 };
 use serde_json::{json, Value};
 
-use crate::kit::{self, encode, from_server, request, text, tx, tx_with, Handoff, Method};
+use crate::kit::{self, chip, encode, from_server, request, text, tx, tx_with, Handoff, Method};
 
 const HIDDEN: Duration = Duration::from_secs(5);
 const POLL: Duration = Duration::from_secs(5);
@@ -1094,35 +1094,6 @@ impl AgentPage {
 
     // ----------------------------------------------------------------- render
 
-    fn card(&self, title: SharedString, cx: &App) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-    }
-
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
-    }
-
     /// A tick chip like the settings page: `✓` when on, `☐` when off.
     fn tick_chip(id: &str, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
         let theme = cx.theme();
@@ -1187,7 +1158,7 @@ impl AgentPage {
                 let label: SharedString = if a["enabled"].as_bool().unwrap_or(true) { name } else { format!("{name} {}", tx(cx, "OFF")).into() };
                 let on = aid == self.id;
                 let pick = aid.clone();
-                Self::chip(SharedString::from(format!("ag-agent-{aid}")), label, on, cx).on_click(cx.listener(move |page, _, _, cx| page.pick(pick.clone(), cx)))
+                chip(SharedString::from(format!("ag-agent-{aid}")), label, on, cx).on_click(cx.listener(move |page, _, _, cx| page.pick(pick.clone(), cx)))
             })
             .collect();
         let mine = overview["usage"]
@@ -1207,7 +1178,7 @@ impl AgentPage {
             "TODAY_TOKENS_AGENT_HAS_CALLED_AI",
             &[&group(tokens), &estimate, &mine["calls"].as_i64().unwrap_or(0).to_string(), &map_text(&self.form, "dailyCalls")],
         );
-        self.card("Agent".into(), cx)
+        kit::card(cx, Some("Agent".into()))
             .child(div().text_xs().text_color(muted).child(tx(cx, "IN_USE")))
             .child(div().flex().flex_wrap().gap_2().children(chips))
             .child(
@@ -1283,7 +1254,7 @@ impl AgentPage {
                 .into_any_element()
         });
         let act_log = if self.chat_open { self.action_log(cx) } else { None };
-        self.card(tx(cx, "CHAT"), cx)
+        kit::card(cx, Some(tx(cx, "CHAT")))
             .child(div().text_sm().text_color(muted).child(tx_with(cx, "MESSAGES_HISTORY_CHAT_WINDOW_CAN_OPENED", &[&self.chat.len().to_string()])))
             .child(
                 div()
@@ -1458,7 +1429,7 @@ impl AgentPage {
         let model_hint: SharedString = tx_with(cx, "LEAVE_EMPTY_FOLLOW_GENERAL_SETTINGS", &[if auto { cheap.as_ref() } else { "Model" }]);
         let number_fields: Vec<_> =
             AGENT_NUMBER_FIELDS.into_iter().map(|(key, code)| Self::number_field(tx(cx, code), self.form_in.get(key).expect(key), cx)).collect();
-        self.card(tx(cx, "AGENT_PERMISSIONS_AND_LIMITS"), cx)
+        kit::card(cx, Some(tx(cx, "AGENT_PERMISSIONS_AND_LIMITS")))
             .child(div().text_xs().text_color(muted).child(tx(cx, "NAME")))
             .child(div().max_w(px(340.)).child(Input::new(&self.form_in["name"]).small().w_full()))
             .child(div().text_xs().text_color(muted).child(tx(cx, "CHOOSE_MODEL")))
@@ -1468,11 +1439,11 @@ impl AgentPage {
                     .flex_wrap()
                     .gap_2()
                     .child(
-                        Self::chip("ag-mode-manual".into(), tx(cx, "MANUAL_ALWAYS_USE_ONE_MODEL"), !auto, cx)
+                        chip("ag-mode-manual".into(), tx(cx, "MANUAL_ALWAYS_USE_ONE_MODEL"), !auto, cx)
                             .on_click(cx.listener(|page, _, _, cx| page.set_auto_model(false, cx))),
                     )
                     .child(
-                        Self::chip("ag-mode-auto".into(), tx(cx, "AUTOMATIC_AGENT_SWITCHES_STRONG_MODEL_HARD"), auto, cx)
+                        chip("ag-mode-auto".into(), tx(cx, "AUTOMATIC_AGENT_SWITCHES_STRONG_MODEL_HARD"), auto, cx)
                             .on_click(cx.listener(|page, _, _, cx| page.set_auto_model(true, cx))),
                     ),
             )
@@ -1509,7 +1480,7 @@ impl AgentPage {
                     };
                     let on = self.sections.iter().any(|s| s == key);
                     let pick = key.to_string();
-                    Self::chip(SharedString::from(format!("ag-section-{key}")), label, on, cx)
+                    chip(SharedString::from(format!("ag-section-{key}")), label, on, cx)
                         .on_click(cx.listener(move |page, _, _, cx| page.toggle_section(&pick, cx)))
                 })),
             )
@@ -1523,7 +1494,7 @@ impl AgentPage {
                 d.child(div().flex().flex_wrap().gap_2().children(ACT_GROUPS.iter().map(|(key, code)| {
                     let on = self.act_groups.iter().any(|s| s == key);
                     let pick = key.to_string();
-                    Self::chip(SharedString::from(format!("ag-act-group-{key}")), tx(cx, code), on, cx)
+                    chip(SharedString::from(format!("ag-act-group-{key}")), tx(cx, code), on, cx)
                         .on_click(cx.listener(move |page, _, _, cx| page.toggle_act_group(&pick, cx)))
                 })))
             })
@@ -1541,7 +1512,7 @@ impl AgentPage {
     fn limits_card(&self, cx: &mut Context<Self>) -> gpui::Div {
         let muted = cx.theme().muted_foreground;
         let fields: Vec<_> = LIMIT_FIELDS.into_iter().map(|(key, code)| Self::number_field(tx(cx, code), self.limits_in.get(key).expect(key), cx)).collect();
-        self.card(tx(cx, "GLOBAL_LIMITS_AND_COSTS"), cx)
+        kit::card(cx, Some(tx(cx, "GLOBAL_LIMITS_AND_COSTS")))
             .child(div().flex().flex_wrap().gap_3().children(fields))
             .child(
                 Button::new("ag-limits-save")
@@ -1582,7 +1553,7 @@ impl AgentPage {
                     )
             })
             .collect();
-        self.card(tx(cx, "MEMORY"), cx)
+        kit::card(cx, Some(tx(cx, "MEMORY")))
             .when(rows.is_empty(), |d| d.child(div().text_sm().text_color(muted).child(tx(cx, "NOTHING_YET"))))
             .children(rows)
     }
@@ -1630,7 +1601,7 @@ impl AgentPage {
                     )
             })
             .collect();
-        self.card(tx(cx, "AGENT_SKILLS"), cx)
+        kit::card(cx, Some(tx(cx, "AGENT_SKILLS")))
             .children(rows)
             .child(div().text_xs().text_color(muted).child(tx(cx, "SKILL_NAME")))
             .child(div().max_w(px(340.)).child(Input::new(&self.skill_name_in).small().w_full()))
@@ -1649,7 +1620,7 @@ impl AgentPage {
         let theme = cx.theme();
         let (muted, accent) = (theme.muted_foreground, theme.primary);
         let pending = self.pending_import.clone();
-        self.card(tx(cx, "IMPORT_EXPORT"), cx)
+        kit::card(cx, Some(tx(cx, "IMPORT_EXPORT")))
             .child(
                 div()
                     .flex()
@@ -1761,8 +1732,7 @@ impl Render for AgentPage {
         self.sync_inputs(window, cx);
         if self.overview.is_none() || self.bundle.is_none() {
             let th = cx.theme();
-            let waiting = self
-                .card("Agent".into(), cx)
+            let waiting = kit::card(cx, Some("Agent".into()))
                 .children(self.error.clone().map(|e| div().text_sm().text_color(th.danger).child(e)))
                 .child(div().text_sm().text_color(th.muted_foreground).child(tx(cx, "DOWNLOADING")));
             // the bots do not need the agent: they stay reachable while it fails to load

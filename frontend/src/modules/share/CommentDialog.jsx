@@ -1,7 +1,7 @@
 /* A comment under a post that is online: a post of the list, or (no post) any post of a connected account, added to the list by its link. */
 import { tx, fromServer } from '../../i18n/core.js';
 import { useState } from 'react';
-import { useApp } from '../../context.jsx';
+import { useApp } from '../../state/AppContext.jsx';
 import { api } from '../../lib/api.js';
 import { useDialog } from '../../lib/dialog.js';
 import { Field, Select, Text, Area, Msg } from '../../components/ui.jsx';

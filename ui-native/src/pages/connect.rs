@@ -15,7 +15,7 @@ use gpui_component::{
 };
 use serde_json::{json, Value};
 
-use crate::kit::{self, request, tx, tx_with, Method};
+use crate::kit::{self, chip, request, tx, tx_with, Method};
 
 /// The OAuth poll gives up after this many 3-second ticks (~10 minutes, GPUI-15 §1).
 const OAUTH_TICKS: u32 = 200;
@@ -361,34 +361,6 @@ impl ConnectPage {
 }
 
 impl ConnectPage {
-    fn card(&self, cx: &App, title: Option<SharedString>) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .when_some(title, |d, t| d.child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(t)))
-    }
-
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
-    }
 
     fn label(text_label: SharedString, cx: &App) -> gpui::Div {
         div().text_xs().text_color(cx.theme().muted_foreground).child(text_label)
@@ -445,7 +417,7 @@ impl ConnectPage {
     /// The toggle chip of a guide (the web `<summary>`).
     fn guide_toggle(&self, guide: Guide, code: &'static str, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         let open = self.open == Some(guide);
-        Self::chip(SharedString::from(format!("cn-guide-{:?}", guide).to_lowercase()), tx(cx, code), open, cx).on_click(cx.listener(move |page, _, _, cx| {
+        chip(SharedString::from(format!("cn-guide-{:?}", guide).to_lowercase()), tx(cx, code), open, cx).on_click(cx.listener(move |page, _, _, cx| {
             page.open = if open { None } else { Some(guide) };
             cx.notify();
         }))
@@ -513,7 +485,7 @@ impl ConnectPage {
         ];
         let panel = open.then(|| Self::guide_steps("cn-yt", &steps, cx));
         let callback = kit::url("/api/social/youtube/callback");
-        self.card(cx, None)
+        kit::card(cx, None)
             .child(
                 div()
                     .flex()
@@ -579,7 +551,7 @@ impl ConnectPage {
             StepRow::new(tx(cx, "PASTE_THOSE_TWO_VALUES_BELOW")),
         ];
         let panel = open.then(|| Self::guide_steps("cn-fb", &steps, cx));
-        self.card(cx, None)
+        kit::card(cx, None)
             .child(
                 div()
                     .flex()
@@ -604,7 +576,7 @@ impl ConnectPage {
 
     fn instagram_card(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let muted = cx.theme().muted_foreground;
-        self.card(cx, None)
+        kit::card(cx, None)
             .child(
                 div()
                     .flex()
@@ -637,7 +609,7 @@ impl ConnectPage {
             StepRow::new(tx(cx, "APPS_THREADS_SETTINGS_OPEN_USER_TOKEN")),
         ];
         let panel = open.then(|| Self::guide_steps("cn-th", &steps, cx));
-        self.card(cx, None)
+        kit::card(cx, None)
             .child(
                 div()
                     .flex()
@@ -655,7 +627,7 @@ impl ConnectPage {
 
     fn other_card(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let muted = cx.theme().muted_foreground;
-        self.card(cx, Some(tx(cx, "OTHER_NETWORK")))
+        kit::card(cx, Some(tx(cx, "OTHER_NETWORK")))
             .child(div().text_xs().text_color(muted).child(tx(cx, "POSTING_TIKTOK_SHOPEE_VIDEO_NOT_SUPPORTED")))
             .child(div().text_xs().text_color(muted).child(tx(cx, "TOKENS_ENCRYPTED_STORED_ONLY_MACHINE_ITEMS")))
     }

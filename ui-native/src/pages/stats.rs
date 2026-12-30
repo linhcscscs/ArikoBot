@@ -97,20 +97,6 @@ impl StatsPage {
         });
     }
 
-    fn card(title: SharedString, cx: &App) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-    }
-
     fn hint(t: SharedString, cx: &App) -> gpui::Div {
         div().text_xs().text_color(cx.theme().muted_foreground).child(t)
     }
@@ -126,7 +112,7 @@ impl StatsPage {
     fn stats_card(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let (line, accent, danger) = (theme.border, theme.primary, theme.danger);
-        let mut card = Self::card(tx(cx, "POST_STATS"), cx).child(Self::hint(tx(cx, "STATS_UNTESTED_NOTE"), cx));
+        let mut card = kit::card(cx, Some(tx(cx, "POST_STATS"))).child(Self::hint(tx(cx, "STATS_UNTESTED_NOTE"), cx));
         let empty = Vec::new();
         let posts = self.data.as_ref().and_then(|d| d["posts"].as_array()).unwrap_or(&empty);
         let rows: Vec<&Value> = posts.iter().filter(|p| self.platform.is_empty() || p["platform"].as_str() == Some(self.platform)).collect();
@@ -229,7 +215,7 @@ impl StatsPage {
     }
 
     fn best_card(&self, cx: &mut Context<Self>) -> AnyElement {
-        let mut card = Self::card(tx(cx, "STATS_BEST_HOURS"), cx);
+        let mut card = kit::card(cx, Some(tx(cx, "STATS_BEST_HOURS")));
         let Some(d) = &self.data else { return card.into_any_element() };
         let (min_slot, min_posts) = (plain(&d["minPerSlot"]), d["minPosts"].as_i64().unwrap_or(0));
         let min_text = min_posts.to_string();
@@ -268,7 +254,7 @@ impl StatsPage {
             tx(cx, "STATS_TIKTOK_NOT_POSTED"),
             tx_with(cx, "STATS_NO_API_PLATFORM", &["Shopee Video"]),
         ];
-        Self::card(tx(cx, "STATS_WHAT_EACH_PLATFORM_GIVES"), cx).children(lines.map(|l| Self::hint(format!("• {l}").into(), cx))).into_any_element()
+        kit::card(cx, Some(tx(cx, "STATS_WHAT_EACH_PLATFORM_GIVES"))).children(lines.map(|l| Self::hint(format!("• {l}").into(), cx))).into_any_element()
     }
 }
 

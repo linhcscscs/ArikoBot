@@ -1,15 +1,15 @@
 /* Numbers of the posts this app published (server: SocialStats.cs), and the posting hours that did best on this machine. */
 import { tx, fromServer } from '../../i18n/core.js';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useAsyncList } from '../../hooks/useAsyncList.js';
 import { api } from '../../lib/api.js';
-import { Card, Field, Select, Text, Check, Msg, Hint, Wide } from '../../components/ui.jsx';
+import { Button, Card, Check, Empty, ErrorBanner, Field, Hint, Msg, Select, StatusBadge, Text, Toolbar, Wide } from '../../components/ui.jsx';
 import { PLATFORMS } from './social.js';
+import { when, numText } from '../../lib/format.js';
 
 const FIELDS = ['views', 'likes', 'comments', 'shares'];
 const DAYS = () => [tx('STATS_SUN'), tx('STATS_MON'), tx('STATS_TUE'), tx('STATS_WED'), tx('STATS_THU'), tx('STATS_FRI'), tx('STATS_SAT')];
 const HEAD = { background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' };
-const lang = () => document.documentElement.lang || 'vi';
-const num = v => v == null ? '—' : Number(v).toLocaleString(lang());
 
 /* the last reading, and how much the views grew since the reading at least 24 h before it */
 function summary(p) {
@@ -29,16 +29,14 @@ function Sparkline({ snaps }) {
 }
 
 export default function StatsPage({ active }) {
-  const [data, setData] = useState(null);
+  const { items: data, error: loadErr, reload: load } = useAsyncList('/api/social/stats', { active });
   const [msg, setMsg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ platform: '', from: '', to: '' });
   const [sort, setSort] = useState({ key: 'publishAt', dir: -1 });
-  const load = useCallback(() => api('/api/social/stats').then(setData).catch(e => setMsg({ text: e.message })), []);
 
-  useEffect(() => {
+  useEffect(() => { // the numbers of a page left open grow on their own
     if (!active) return;
-    load();
     const timer = setInterval(load, 30000);
     return () => clearInterval(timer);
   }, [active, load]);
@@ -63,46 +61,50 @@ export default function StatsPage({ active }) {
   }, [data, f, sort]);
 
   const total = k => { const v = rows.map(r => k === 'd24' ? r.d24 : r.last?.[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
-  const head = (key, label) => <th aria-sort={sort.key === key ? (sort.dir > 0 ? 'ascending' : 'descending') : undefined}><button type="button" style={HEAD} onClick={() => setSort(s => ({ key, dir: s.key === key ? -s.dir : -1 }))}>{label}{sort.key === key ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>;
+  const head = (key, label, align) => <th style={align ? { textAlign: align } : undefined} aria-sort={sort.key === key ? (sort.dir > 0 ? 'ascending' : 'descending') : undefined}><button type="button" style={HEAD} onClick={() => setSort(s => ({ key, dir: s.key === key ? -s.dir : -1 }))}>{label}{sort.key === key ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>;
   const best = data?.best?.[f.platform || 'all'];
   const days = DAYS();
 
   return <>
     <Card title={tx('POST_STATS')}>
       <Hint>{tx('STATS_UNTESTED_NOTE')}</Hint>
+      <ErrorBanner error={loadErr} onRetry={load} />
       {data && <>
         <Check checked={data.enabled} onChange={toggle} id="st-auto">{tx('STATS_AUTO_READ', data.everyHours, data.days)}</Check>
         {!data.enabled && <Hint>{tx('STATS_OFF')}</Hint>}
         {!data.connected.length && <Hint>{tx('STATS_NO_PLATFORM_CONNECTED')}</Hint>}
-        {Object.entries(data.paused || {}).map(([p, until]) => <p key={p} className="warn">{tx('STATS_PAUSED', PLATFORMS[p] || p, new Date(until).toLocaleString(lang()))}</p>)}
+        {Object.entries(data.paused || {}).map(([p, until]) => <p key={p}><StatusBadge tone="warn">{tx('STATS_PAUSED', PLATFORMS[p] || p, when(until))}</StatusBadge></p>)}
       </>}
-      <button type="button" className="go" id="st-refresh" style={{ marginTop: 10 }} disabled={busy || !data?.enabled || !data?.connected.length} onClick={refresh}>{busy ? tx('STATS_UPDATING') : tx('STATS_UPDATE_NOW')}</button>
+      <Toolbar style={{ marginTop: 10 }} left={<Button variant="primary" id="st-refresh" busy={busy} disabled={!data?.enabled || !data?.connected.length} onClick={refresh}>{busy ? tx('STATS_UPDATING') : tx('STATS_UPDATE_NOW')}</Button>} />
       <Msg msg={msg} />
       <div className="grid" style={{ marginTop: 12 }}>
         <Field label={tx('POSTING_DESTINATION')}><Select id="st-platform" value={f.platform} onChange={v => setF(o => ({ ...o, platform: v }))} options={[['', tx('STATS_ALL_PLATFORMS')], ...Object.entries(PLATFORMS)]} /></Field>
         <Field label={tx('STATS_FROM')}><Text id="st-from" type="date" value={f.from} onChange={v => setF(o => ({ ...o, from: v }))} /></Field>
         <Field label={tx('STATS_TO')}><Text id="st-to" type="date" value={f.to} onChange={v => setF(o => ({ ...o, to: v }))} /></Field>
       </div>
-      {rows.length ? <Wide style={{ marginTop: 12 }} label={tx('POST_STATS')}><table className="lt" id="st-table"><tbody>
-        <tr>{head('platform', tx('POSTING_DESTINATION'))}{head('name', tx('TITLE'))}{head('publishAt', tx('POST_TIME'))}{head('views', tx('STATS_VIEWS'))}{head('likes', tx('STATS_LIKES'))}
-          {head('comments', tx('STATS_COMMENTS'))}{head('shares', tx('STATS_SHARES'))}{head('d24', tx('STATS_CHANGE_24H'))}<th>{tx('STATS_TREND')}</th></tr>
+      {!data && !loadErr ? <p className="hint" role="status">{tx('LOADING')}</p>
+        : rows.length ? <Wide style={{ marginTop: 12 }} label={tx('POST_STATS')}><table className="tbl lt" id="st-table"><thead>
+        <tr>{head('platform', tx('POSTING_DESTINATION'))}{head('name', tx('TITLE'))}{head('publishAt', tx('POST_TIME'))}{head('views', tx('STATS_VIEWS'), 'right')}{head('likes', tx('STATS_LIKES'), 'right')}
+          {head('comments', tx('STATS_COMMENTS'), 'right')}{head('shares', tx('STATS_SHARES'), 'right')}{head('d24', tx('STATS_CHANGE_24H'), 'right')}<th>{tx('STATS_TREND')}</th></tr>
+      </thead><tbody>
         {rows.map(r => { const err = fromServer(r.errorCode, r.errorArgs, r.error); return <tr key={r.id}>
           <td>{PLATFORMS[r.platform] || r.platform}</td>
           <td translate="no">{r.link ? <a translate="no" href={r.link} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>{r.name || r.id}</a> : (r.name || r.id)}
             {!r.last && !err && <><br /><span className="hint">{tx('STATS_NOT_READ_YET')}</span></>}
             {r.missing && <><br /><span className="hint">{tx('STATS_PARTIAL', r.missing)}</span></>}
             {err && <><br /><span className="warn">{err}</span></>}</td>
-          <td>{new Date(r.publishAt).toLocaleString(lang())}</td>
-          {FIELDS.map(k => <td key={k}>{num(r.last?.[k])}</td>)}
-          <td>{r.d24 == null ? '—' : (r.d24 >= 0 ? '+' : '') + num(r.d24)}</td>
+          <td>{when(r.publishAt)}</td>
+          {FIELDS.map(k => <td key={k} style={{ textAlign: 'right' }}>{numText(r.last?.[k])}</td>)}
+          <td style={{ textAlign: 'right' }}>{r.d24 == null ? '—' : (r.d24 >= 0 ? '+' : '') + numText(r.d24)}</td>
           <td><Sparkline snaps={r.snaps} /></td></tr>; })}
-        <tr><td colSpan="3"><b>{tx('STATS_TOTAL')}</b></td>{FIELDS.map(k => <td key={k}><b>{num(total(k))}</b></td>)}<td><b>{num(total('d24'))}</b></td><td /></tr>
-      </tbody></table></Wide> : data && <Hint>{tx('STATS_NO_POSTS')}</Hint>}
+      </tbody><tfoot>
+        <tr><td colSpan="3"><b>{tx('STATS_TOTAL')}</b></td>{FIELDS.map(k => <td key={k} style={{ textAlign: 'right' }}><b>{numText(total(k))}</b></td>)}<td style={{ textAlign: 'right' }}><b>{numText(total('d24'))}</b></td><td /></tr>
+      </tfoot></table></Wide> : data && <Empty>{tx('STATS_NO_POSTS')}</Empty>}
     </Card>
     <Card title={tx('STATS_BEST_HOURS')}>
       {data && <Hint>{tx('STATS_BEST_HOURS_HINT', data.minPerSlot, data.minPosts)}</Hint>}
       {best && (best.posts < data.minPosts ? <p id="st-best-none">{tx('STATS_NOT_ENOUGH_DATA', best.posts, data.minPosts)}</p>
-        : best.slots.length ? <ol id="st-best">{best.slots.map(s => <li key={s.weekday + '-' + s.hour}>{tx('STATS_SLOT', days[s.weekday], String(s.hour).padStart(2, '0'), num(s.avg), s.n)}</li>)}</ol>
+        : best.slots.length ? <ol id="st-best">{best.slots.map(s => <li key={s.weekday + '-' + s.hour}>{tx('STATS_SLOT', days[s.weekday], String(s.hour).padStart(2, '0'), numText(s.avg), s.n)}</li>)}</ol>
           : <p>{tx('STATS_NO_SLOT', data.minPerSlot)}</p>)}
     </Card>
     <Card title={tx('STATS_WHAT_EACH_PLATFORM_GIVES')}>

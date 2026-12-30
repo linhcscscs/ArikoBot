@@ -1,0 +1,152 @@
+/* =====================================================================
+   LAYER 1 + 2 (default) + 3 — DESIGN TOKENS
+   Source of truth: design-system/ariko-bot/tokens.json (DTCG).
+   Primitive palette (--p-*), geometry/space, motion, typography,
+   theme-independent component tokens, and the LIGHT semantic default.
+   The other five themes override in themes.css. No raw hex outside
+   tokens.css / themes.css.
+   ===================================================================== */
+:root {
+  /* ---- Layer 1: primitive palette ---- */
+  --p-gold-400: #ffd23f;
+  --p-navy-950: #0b0f1e;
+  --p-navy-900: #0f1428;
+  --p-navy-850: #131936;
+  --p-navy-800: #14213d;
+  --p-navy-750: #1a2244;
+  --p-navy-700: #232d55;
+  --p-slate-100: #eef1f6;
+  --p-slate-200: #e9edf4;
+  --p-slate-300: #cfd6e2;
+  --p-slate-350: #c9d3ea;
+  --p-slate-500: #56617a;
+  --p-blue-600: #2456c9;
+  --p-blue-700: #1c449f;
+  --p-sky-300: #6fbbed;
+  --p-sky-400: #4fa3dc;
+  --p-green-600: #0f7a4d;
+  --p-green-400: #4fd69c;
+  --p-red-600: #c02b2b;
+  --p-red-400: #ff6b6b;
+  --p-red-300: #ff8a8a;
+  --p-amber-800: #7a5200;
+  --p-amber-100: #fff3c4;
+  --p-amber-300: #ffd97a;
+  --p-pink-500: #ff2e88;
+  --p-fire-1: #ff2e62;
+  --p-fire-2: #ff8a1f;
+  --p-white: #ffffff;
+  --p-black: #000000;
+  --p-fire: linear-gradient(90deg, #ff2e62, #ff8a1f, #ffd23f);
+
+  /* ---- Space & cut geometry (strict minimum region gap >= 16px) ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 48px;
+  --region-gap: clamp(16px, 1.8vw, 22px);
+  --region-pad: clamp(16px, 1.8vw, 22px);
+  --cut: 8px;
+  --cut-sm: 5px;
+
+  /* ---- Motion (dial 4/10) ---- */
+  --motion-fast: 140ms;
+  --motion-slow: 300ms;
+  --motion-stripes: 900ms;
+  --motion-sheen: 520ms;
+  --motion-slide: 1250ms;
+  --motion-pulse: 1200ms;
+  --motion-toast: 180ms;
+  --motion-edge: 700ms;
+  --ease: cubic-bezier(.2, .75, .25, 1);
+
+  /* ---- Typography ---- */
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  /* ---- Layer 3: component tokens (theme-independent) ---- */
+  --scrim: #000000aa;
+  --scrim-soft: #0000007a;
+  --scrim-pal: #0b0f1e73;
+  --rail-hover-bg: #ffffff14;
+  --rail-active-bg: #ffffff17;
+  --rail-btn-on-bg: #ffffff1c;
+  --rail-dot: var(--p-fire-2);
+  --wf-hit-hover: #ff6b6b44;
+  --wf-shadow: 0 6px 18px #00000066;
+  --wf-shadow-drag: 0 10px 28px #000000aa;
+  --shadow-float: 0 4px 18px #00000044;
+  --shadow-chat: 0 8px 32px #00000055;
+  --shadow-node: 0 8px 20px #00000044;
+  --shadow-toast: 0 12px 32px #00000077;
+  --shadow-toast-strong: 0 12px 32px #00000088;
+  --shadow-popover: 0 20px 52px #00000088;
+  --shadow-modal: 0 24px 64px #00000099;
+  --shadow-drawer: 0 18px 48px #00000099;
+  --sub-ink: var(--p-white);
+  --sub-shadow: 0 0 3px #000000, 0 0 3px #000000;
+  --swatch-line: #88888866;
+  --stage-bg: radial-gradient(130% 110% at 18% 0, #232d55, #0b0f1e 72%);
+  --stage-ink: var(--p-white);
+  --stage-mute: var(--p-slate-350);
+  --btn-inner-hi: #ffffff38;
+  --btn-inner-lo: #0000002e;
+  --btn-primary-hi: #ffffff88;
+  --btn-primary-lo: #00000038;
+  --btn-primary-text: 0 1px 0 #ffffff40;
+  --btn-accent-hi: #ffffff55;
+  --btn-accent-lo: #00000030;
+  --btn-sheen: #ffffff4d;
+  --bar-tick: #ffffff26;
+  --bar-stripe: #ffffff33;
+  --bar-stripe-soft: #ffffff28;
+  --bar-inset: inset 0 2px 4px #00000040;
+  --bar-glow-fire: 0 0 10px #ff8a1f88;
+  --bar-glow-ok: 0 0 10px #4fd69c66;
+  --bar-glow-err: 0 0 10px #ff5c8a55;
+  --bar-tip: #fffbe0e6;
+  --badge-inner-hi: #ffffff33;
+  --toast-inner-hi: #ffffff2a;
+  --card-top-mix: var(--p-white);
+
+  /* ---- Layer 2: semantic default = LIGHT ---- */
+  --bg: var(--p-slate-100);
+  --panel: var(--p-white);
+  --panel2: var(--p-slate-200);
+  --line: var(--p-slate-300);
+  --line2: #7d889e;
+  --text: var(--p-navy-800);
+  --mute: var(--p-slate-500);
+  --accent: var(--p-blue-600);
+  --accent2: var(--p-blue-700);
+  --on-accent: var(--p-white);
+  --sel: #e3ebfb;
+  --ok: var(--p-green-600);
+  --okbg: #e2f5ec;
+  --err: var(--p-red-600);
+  --errbg: #fdeaea;
+  --on-err: var(--p-white);
+  --warn: var(--p-amber-800);
+  --warnbg: var(--p-amber-100);
+  --run: #075985;
+  --runbg: #e0f2fe;
+  --cue: var(--p-gold-400);
+  --ink: var(--p-navy-800);
+  --rail: var(--p-navy-800);
+  --rail-text: #c3cce0;
+  --rail-on: var(--cue);
+  --rail-mark: var(--cue);
+  --colbg: #f7f9fc;
+  --r: 12px;
+  --rc: 8px;
+  --fire: var(--p-fire);
+  --go: var(--p-fire);
+  --shadow: 0 1px 2px #14213d14, 0 6px 16px -8px #14213d22;
+  --pop: 0 2px 6px #14213d1f, 0 24px 48px -16px #14213d47;
+  color-scheme: light;
+}

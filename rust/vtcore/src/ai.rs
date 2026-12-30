@@ -137,7 +137,7 @@ fn refused(code: u16, said: Option<&str>, key: &str) -> Failure {
             let s: String = scrub(s, key).chars().take(200).collect();
             Failure(format!("Máy chủ trả {code}: {s}"), Some(("SERVER_RETURNED_3", vec![code.to_string(), s])))
         }
-        None => Failure(format!("máy chủ trả {code}"), Some(("SERVER_RETURNED", vec![code.to_string()]))),
+        None => Failure(format!("Máy chủ trả {code}"), Some(("SERVER_RETURNED", vec![code.to_string()]))),
     }
 }
 
@@ -276,7 +276,7 @@ mod tests {
         let Failure(text, coded) = refused(429, Some("quota"), "");
         assert_eq!((text.as_str(), coded), ("Máy chủ trả 429: quota", Some(("SERVER_RETURNED_3", vec!["429".to_string(), "quota".to_string()]))));
         let Failure(text, coded) = refused(500, None, "");
-        assert_eq!((text.as_str(), coded), ("máy chủ trả 500", Some(("SERVER_RETURNED", vec!["500".to_string()]))));
+        assert_eq!((text.as_str(), coded), ("Máy chủ trả 500", Some(("SERVER_RETURNED", vec!["500".to_string()]))));
     }
 
     #[test]

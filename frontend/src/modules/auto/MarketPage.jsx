@@ -1,7 +1,7 @@
 /* Skill marketplace: the vendors' own public repositories only. SKILL.md is read and shown; nothing else is downloaded or run. */
 import { tx } from '../../i18n/core.js';
 import { useRef, useState } from 'react';
-import { useApp } from '../../context.jsx';
+import { useApp } from '../../state/AppContext.jsx';
 import { ROLES, MAX } from '../../lib/skills.js';
 import { Card, Field, Select, Text, Msg } from '../../components/ui.jsx';
 

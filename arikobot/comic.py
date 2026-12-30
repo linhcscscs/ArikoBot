@@ -4,7 +4,11 @@ text keeps its colour), document (scans and screenshots: paragraphs, left aligne
 Optional quality boosters (parts manga and lama, see parts.py): manga-ocr reads Japanese manga text far better than
 a general OCR; LaMa inpainting removes text without smearing the art. Both fall back to the general reader (ocr.py) / OpenCV automatically.
 """
-import json, re, shutil, unicodedata, zipfile
+import json
+import re
+import shutil
+import unicodedata
+import zipfile
 from pathlib import Path
 
 from . import core, ocr as reading
@@ -33,7 +37,8 @@ def _read_image(path):
     """Validate the picture header and size in rust/vtcore before decoding pixels into memory. By content, not by
     name (a PNG called .jpg is common), over the whole file (a camera's JPEG has its size far behind the metadata),
     and with room for large scans: these are the user's own files, visitors' uploads are held to less by the server."""
-    import cv2, numpy as np
+    import cv2
+    import numpy as np
     p = Path(path)
     raw = p.read_bytes()
     if not core.image_format(raw, 200_000_000):
@@ -168,7 +173,8 @@ def translate_comic(src, outdir, tgt="vi", src_lang="ja", translate=None, font="
                     clean="auto", refine_cfg=None, accents=True, progress=print, strip=None, kind="comic", translate_lines=None):
     """Translate every page; returns {'cbz': path, 'pages': [paths]}. translate_lines (all texts -> all translations, the AI
     engine) replaces `translate` and the polish, which would only repeat it. OCR engine "ai" reads with refine_cfg's account."""
-    import cv2, numpy as np
+    import cv2
+    import numpy as np
     from PIL import Image, ImageDraw
     # the boxes (and the text, unless manga-ocr reads it) come from the reader picked for the source language (ocr.py);
     # first, so a missing part or pack is said before any page is unpacked
@@ -261,7 +267,8 @@ def apply_edits(src, edits_json, outdir, font="C:/Windows/Fonts/arial.ttf", clea
 
 def render_pages(pages, data, outdir, stem, font, clean, progress):
     """Erase the old text of each region (erase != false) and typeset region['text'] inside region['bbox']."""
-    import cv2, numpy as np
+    import cv2
+    import numpy as np
     from PIL import Image, ImageDraw
     tgt = data.get("tgt", "vi")
     if not re.fullmatch("[a-z]{2,3}", str(tgt)):  # from an edited JSON anyone may have prepared, and part of the output paths

@@ -13,12 +13,10 @@ use gpui_component::{
 };
 use serde_json::{json, Value};
 
-use crate::kit::{self, encode, from_server, request, text, tx, tx_with, Handoff, Method};
+use crate::kit::{self, chip, encode, from_server, request, text, tx, tx_with, Handoff, Method, HIDDEN};
 
 /// The web page's `setInterval(load, 5000)`.
 const POLL: Duration = Duration::from_millis(5000);
-/// Past this long without a render the page counts as hidden and the clock stops (watch.rs).
-const HIDDEN: Duration = Duration::from_secs(7);
 
 // ----------------------------------------------------------------- pure helpers
 
@@ -331,21 +329,6 @@ impl ChannelsPage {
         }
     }
 
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
-    }
-
     fn action_label(code: &str, arg: &str, cx: &App) -> SharedString {
         if arg.is_empty() { tx(cx, code) } else { tx_with(cx, code, &[arg]) }
     }
@@ -357,7 +340,7 @@ impl ChannelsPage {
             .enumerate()
             .map(|(i, (value, code, arg))| {
                 let on = self.action == value;
-                Self::chip(SharedString::from(format!("ch-action-{i}")), Self::action_label(code, &arg, cx), on, cx)
+                chip(SharedString::from(format!("ch-action-{i}")), Self::action_label(code, &arg, cx), on, cx)
                     .on_click(cx.listener(move |page, _, _, cx| {
                         page.action = value.clone();
                         cx.notify();
@@ -390,7 +373,7 @@ impl ChannelsPage {
             .map(|(i, (value, code, arg))| {
                 let on = current == value;
                 let cid = id.clone();
-                Self::chip(SharedString::from(format!("ch-{id}-act-{i}")), Self::action_label(code, &arg, cx), on, cx)
+                chip(SharedString::from(format!("ch-{id}-act-{i}")), Self::action_label(code, &arg, cx), on, cx)
                     .on_click(cx.listener(move |page, _, _, cx| page.edit(cid.clone(), json!({ "action": value.clone() }), cx)))
                     .into_any_element()
             })
@@ -530,20 +513,6 @@ impl ChannelsPage {
     }
 }
 
-fn card(cx: &App, title: SharedString) -> gpui::Div {
-    let theme = cx.theme();
-    div()
-        .flex()
-        .flex_col()
-        .gap_2()
-        .p_3()
-        .rounded_md()
-        .bg(theme.secondary)
-        .border_1()
-        .border_color(theme.border)
-        .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-}
-
 impl Render for ChannelsPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.seen = Some(Instant::now());
@@ -565,7 +534,7 @@ impl Render for ChannelsPage {
         let add_actions = self.add_actions(cx);
         let channels = self.data.channels.clone();
         let channel_rows: Vec<AnyElement> = channels.iter().map(|c| self.channel_row(c, cx)).collect();
-        let top = card(cx, tx(cx, "CHANNEL_WATCH"))
+        let top = kit::card(cx, Some(tx(cx, "CHANNEL_WATCH")))
             .child(div().text_xs().text_color(muted).child(tx(cx, "CHANNEL_LINK_LABEL")))
             .child(Input::new(&self.url_in).small().w_full())
             .child(
@@ -599,7 +568,7 @@ impl Render for ChannelsPage {
         let videos = self.data.videos.clone();
         let video_rows: Vec<AnyElement> = videos.iter().map(|v| self.video_row(v, &names, cx)).collect();
         let empty = video_rows.is_empty();
-        let list = card(cx, tx(cx, "NEW_CHANNEL_VIDEOS"))
+        let list = kit::card(cx, Some(tx(cx, "NEW_CHANNEL_VIDEOS")))
             .when(empty, |d| d.child(div().text_xs().text_color(muted).child(tx(cx, "NONE_YET_2"))))
             .when(!empty, |d| {
                 d.child(

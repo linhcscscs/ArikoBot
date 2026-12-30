@@ -1,7 +1,7 @@
 /* Export and import folders: the ones asked for by the installer, changeable at any time. */
 import { tx } from '../../../i18n/core.js';
 import { useEffect, useState } from 'react';
-import { useApp } from '../../../context.jsx';
+import { useApp } from '../../../state/AppContext.jsx';
 import { api } from '../../../lib/api.js';
 import { Card, Check, PathInput, Msg } from '../../../components/ui.jsx';
 

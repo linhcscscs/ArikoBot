@@ -19,7 +19,7 @@ use super::post::PLATFORMS;
 
 /// The product link last typed on this page; the Post page pre-fills its own product boxes with it.
 pub(super) static LAST_PRODUCT: Mutex<String> = Mutex::new(String::new());
-use crate::kit::{self, encode, request, tx, tx_with, Method};
+use crate::kit::{self, chip, encode, request, tx, tx_with, Method};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Menu {
@@ -403,34 +403,6 @@ impl AffiliatePage {
 }
 
 impl AffiliatePage {
-    fn card(&self, cx: &App, title: Option<SharedString>) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .when_some(title, |d, t| d.child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(t)))
-    }
-
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
-    }
 
     fn label(text_label: SharedString, cx: &App) -> gpui::Div {
         div().text_xs().text_color(cx.theme().muted_foreground).child(text_label)
@@ -502,7 +474,7 @@ impl AffiliatePage {
                             .gap_1()
                             .child(Self::label(tx(cx, "TEMPLATE"), cx))
                             .child(
-                                Self::chip("af-pick".into(), trigger, open, cx).on_click(cx.listener(|page, _, _, cx| {
+                                chip("af-pick".into(), trigger, open, cx).on_click(cx.listener(|page, _, _, cx| {
                                     page.open = if page.open == Some(Menu::Template) { None } else { Some(Menu::Template) };
                                     cx.notify();
                                 })),
@@ -555,7 +527,7 @@ impl AffiliatePage {
                     .items_center()
                     .gap_2()
                     .children(std::iter::once(("", tx(cx, "ALL_PLATFORMS"))).chain(PLATFORMS.iter().map(|(id, name)| (*id, SharedString::from(*name)))).map(|(id, name)| {
-                        Self::chip(SharedString::from(format!("af-def-{id}")), name, self.def_to == id, cx).on_click(cx.listener(move |page, _, _, cx| {
+                        chip(SharedString::from(format!("af-def-{id}")), name, self.def_to == id, cx).on_click(cx.listener(move |page, _, _, cx| {
                             page.def_to = id;
                             cx.notify();
                         }))
@@ -613,7 +585,7 @@ impl AffiliatePage {
                     .into_any_element()
             })
             .collect();
-        self.card(cx, Some(tx(cx, "YOUR_TEMPLATES")))
+        kit::card(cx, Some(tx(cx, "YOUR_TEMPLATES")))
             .child(Self::label(tx(cx, "SHOPEE_ENTER_AFFILIATE_ID_CREATE_READY"), cx))
             .child(
                 div()

@@ -9,7 +9,18 @@ their own: a step that was asked to use AI either gets AI's answer or fails with
 
 The key comes like refine's: REFINE_API_KEY in the environment, never the command line. It is scrubbed from every error sentence.
 """
-import base64, http.client, json, math, re, subprocess, tempfile, time, urllib.error, urllib.parse, urllib.request, uuid
+import base64
+import http.client
+import json
+import math
+import re
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
 from pathlib import Path
 
 from . import core
@@ -161,7 +172,7 @@ def _ask(cfg, prompt, usage, images=()):
             return chat(cfg, prompt, images)
         except ValueError as e:  # vtcore's sentence; "from None": the unscrubbed one is not printed in the traceback either
             error = ValueError(scrub(str(e), key_of(cfg)))
-        status = re.match(r'[Mm]áy chủ trả (\d{3})', str(error))  # vtcore's refused(); not a sentence shown
+        status = re.match(r'Máy chủ trả (\d{3})', str(error))  # vtcore's refused(); not a sentence shown
         # shortcut: core.chat drops vtcore's error code; a status sentence is the provider's answer, an English one is
         # ureq's (refused, timed out), vtcore's own refusals are Vietnamese. Upgrade when core.chat keeps the code.
         if (int(status[1]) == 429 or int(status[1]) >= 500) if status else str(error).isascii():
@@ -279,7 +290,8 @@ class VisionReader:
                 f"to its text, no other keys.")
 
     def readtext(self, img):
-        import cv2, numpy as np
+        import cv2
+        import numpy as np
         boxes, crops = [], []
         for box in self.detect(img):
             x, y, w, h = cv2.boundingRect(np.array(box, dtype=np.int32))
@@ -330,7 +342,7 @@ def post(cfg, path, data, content_type):
                 said = json.loads(e.read())["error"]["message"]
             except Exception:  # no JSON error body
                 said = None
-            text = f"Máy chủ trả {e.code}: {said[:200]}" if isinstance(said, str) and said.strip() else f"máy chủ trả {e.code}"
+            text = f"Máy chủ trả {e.code}: {said[:200]}" if isinstance(said, str) and said.strip() else f"Máy chủ trả {e.code}"
             error = ValueError(scrub(text, key))
             if e.code == 429 or e.code >= 500:
                 after = (e.headers.get("Retry-After") or "").strip()

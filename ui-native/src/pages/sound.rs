@@ -5,7 +5,7 @@
 //! either — and never plays a file with a local decoder: sounds must go through the engine so they ride the
 //! chosen output alongside a live change (docs/specs/gpui-16.md §2). The per-sound `volume` field is kept in
 //! the preference but has no control here, exactly as on the web (spec §4).
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use gpui::{div, prelude::*, px, AnyElement, AnyView, App, Context, Entity, PathPromptOptions, SharedString, Subscription, Window};
 use gpui_component::{
@@ -420,20 +420,6 @@ impl SoundPage {
 
     // ----------------------------------------------------------------- render
 
-    fn card(&self, title: SharedString, cx: &App) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-    }
-
     fn hint(text: impl IntoElement, cx: &App) -> gpui::Div {
         div().text_sm().text_color(cx.theme().muted_foreground).child(text)
     }
@@ -524,7 +510,7 @@ impl SoundPage {
             .flex_col()
             .gap_2()
             .child(
-                self.card(tx(cx, "CHANGE_VOICE_FILE"), cx)
+                kit::card(cx, Some(tx(cx, "CHANGE_VOICE_FILE")))
                     .child(Self::hint(tx(cx, "AUDIO_OR_VIDEO_FILE"), cx))
                     .child(
                         div().flex().flex_wrap().items_center().gap_2().child(div().flex_1().min_w(px(240.)).child(Input::new(&self.file).small().w_full())).child(
@@ -603,7 +589,7 @@ impl SoundPage {
             .flex_col()
             .gap_2()
             .child(
-                self.card(tx(cx, "SOUNDBOARD"), cx)
+                kit::card(cx, Some(tx(cx, "SOUNDBOARD")))
                     .children(rows)
                     .child(
                         div().flex().flex_wrap().gap_2().child(
@@ -646,7 +632,7 @@ impl SoundPage {
             .flex_col()
             .gap_2()
             .child(
-                self.card(tx(cx, "SHORTCUTS"), cx)
+                kit::card(cx, Some(tx(cx, "SHORTCUTS")))
                     .child(Self::hint(tx(cx, "EXAMPLE_CTRL_ALT_1_F9_NUM3"), cx))
                     .child(div().flex().flex_wrap().gap_x_6().gap_y_2().children(fields))
                     .child(Button::new("vm-register").primary().label(tx(cx, "SET_SHORTCUTS")).on_click(cx.listener(|page, _, _, cx| page.register(cx))))
@@ -662,7 +648,7 @@ impl SoundPage {
 impl Render for SoundPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // the same preference the changer page writes: read it again whenever the page becomes visible
-        let back = kit::shown_again(&mut self.visit, cx) || self.seen.is_none_or(|t| t.elapsed() > Duration::from_secs(7));
+        let back = kit::shown_again(&mut self.visit, cx) || self.seen.is_none_or(|t| t.elapsed() > kit::HIDDEN);
         self.seen = Some(Instant::now());
         if back || self.info.is_none() {
             self.load_info(cx);
@@ -676,7 +662,7 @@ impl Render for SoundPage {
                 .flex()
                 .flex_col()
                 .gap_4()
-                .child(self.card(tx(cx, "SOUNDS_AND_SHORTCUTS"), cx).child(Self::hint(tx(cx, "VOICE_CHANGER_NOT_INSTALLED_RUN_INSTALLER"), cx)))
+                .child(kit::card(cx, Some(tx(cx, "SOUNDS_AND_SHORTCUTS"))).child(Self::hint(tx(cx, "VOICE_CHANGER_NOT_INSTALLED_RUN_INSTALLER"), cx)))
                 .into_any_element();
         }
         if self.prefs_loaded {

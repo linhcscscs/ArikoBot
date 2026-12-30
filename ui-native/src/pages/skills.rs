@@ -13,7 +13,7 @@ use gpui_component::{
 };
 use serde_json::{json, Value};
 
-use crate::kit::{self, request, tx, tx_with, Method};
+use crate::kit::{self, chip, request, tx, tx_with, Method};
 use crate::pages::agent::file_url;
 use crate::pages::source::{clean_skills, now_id, BUILTIN_SKILLS, ROLE_ORDER, SKILL_MAX, UserSkill};
 
@@ -378,34 +378,6 @@ impl SkillsPage {
 // ----------------------------------------------------------------- render
 
 impl SkillsPage {
-    fn card(&self, title: SharedString, cx: &App) -> gpui::Div {
-        let theme = cx.theme();
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .p_3()
-            .rounded_md()
-            .bg(theme.secondary)
-            .border_1()
-            .border_color(theme.border)
-            .child(div().text_sm().font_weight(gpui::FontWeight::SEMIBOLD).child(title))
-    }
-
-    fn chip(id: SharedString, label: SharedString, on: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-        let theme = cx.theme();
-        div()
-            .id(id)
-            .px_3()
-            .py_1()
-            .rounded_md()
-            .border_1()
-            .border_color(if on { theme.primary } else { theme.border })
-            .cursor_pointer()
-            .text_sm()
-            .when(on, |d| d.bg(theme.muted).text_color(theme.primary))
-            .child(label)
-    }
 
     /// One picker option inside a default panel; empty `id` means "no skill". Whatever its group, choosing an
     /// option sets the position that is being picked for — the groups only order the list, as in the web.
@@ -478,8 +450,7 @@ impl SkillsPage {
 
     fn default_card(&self, cx: &mut Context<Self>) -> gpui::Div {
         let muted = cx.theme().muted_foreground;
-        let mut out = self
-            .card(tx(cx, "DEFAULT_SKILL_PER_POSITION"), cx)
+        let mut out = kit::card(cx, Some(tx(cx, "DEFAULT_SKILL_PER_POSITION")))
             .child(div().text_xs().text_color(muted).child(tx(cx, "SKILL_SET_INSTRUCTIONS_SENT_ALONG_THIRD")));
         for (index, (role, role_code)) in ROLE_ORDER.iter().enumerate() {
             let current = self.def.get(index).map(|(_, id)| id.clone()).unwrap_or_default();
@@ -489,7 +460,7 @@ impl SkillsPage {
                 .child(div().text_xs().text_color(muted).child(tx(cx, role_code)))
                 .child(
                     div().flex().child(
-                        Self::chip(SharedString::from(format!("sk-def-{role}")), skill_name(&current, &self.mine, cx), open, cx)
+                        chip(SharedString::from(format!("sk-def-{role}")), skill_name(&current, &self.mine, cx), open, cx)
                             .on_click(cx.listener(move |page, _, _, cx| page.toggle_panel(OpenMenu::Def(index), cx))),
                     ),
                 )
@@ -510,13 +481,13 @@ impl SkillsPage {
             .map(|(role, code)| {
                 let on = self.form.role == *role;
                 let pick = role.to_string();
-                Self::chip(SharedString::from(format!("sk-role-{role}")), tx(cx, code), on, cx).on_click(cx.listener(move |page, _, _, cx| {
+                chip(SharedString::from(format!("sk-role-{role}")), tx(cx, code), on, cx).on_click(cx.listener(move |page, _, _, cx| {
                     page.form.role = pick.clone();
                     cx.notify();
                 }))
             })
             .collect();
-        self.card(tx(cx, "ADD_EDIT_SKILL"), cx)
+        kit::card(cx, Some(tx(cx, "ADD_EDIT_SKILL")))
             .child(div().text_xs().text_color(muted).child(tx(cx, "NAME")))
             .child(div().max_w(px(340.)).child(Input::new(&self.name_in).small().w_full()))
             .child(div().text_xs().text_color(muted).child(tx(cx, "POSITION")))
@@ -622,7 +593,7 @@ impl SkillsPage {
                     .into_any_element(),
             );
         }
-        self.card(tx(cx, "SKILL_LIST"), cx).children(rows)
+        kit::card(cx, Some(tx(cx, "SKILL_LIST"))).children(rows)
     }
 
     fn sync_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -656,7 +627,7 @@ impl Render for SkillsPage {
                 .flex_col()
                 .gap_4()
                 .child(
-                    self.card(tx(cx, "SKILL_LIST"), cx)
+                    kit::card(cx, Some(tx(cx, "SKILL_LIST")))
                         .children(self.error.clone().map(|e| div().text_sm().text_color(theme.danger).child(e)))
                         .child(div().text_sm().text_color(theme.muted_foreground).child(tx(cx, "DOWNLOADING"))),
                 )

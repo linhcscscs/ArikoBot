@@ -2,13 +2,13 @@
    Agent page): it shows here as a card and runs only when the user presses its button. */
 import { tx, fromServer, listed } from '../../../i18n/core.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useApp } from '../../../context.jsx';
+import { useApp } from '../../../state/AppContext.jsx';
 import { api } from '../../../lib/api.js';
 import { Select, Area, Check } from '../../../components/ui.jsx';
 import Mascot from '../../../components/Mascot.jsx';
 import { setOpen as openJob } from '../../home/handoff.js';
 import { T as NODES } from '../../../lib/workflow.js';
-import { MODULES } from '../../index.js';
+import { MODULES } from '../../meta.js';
 import { leaves } from '../../../lib/features.js';
 
 const STATES = { running: 'AGENT_ACT_STATUS_RUNNING', done: 'AGENT_ACT_STATUS_DONE', dropped: 'AGENT_ACT_STATUS_DROPPED', expired: 'AGENT_ACT_STATUS_EXPIRED' };

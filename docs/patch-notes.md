@@ -2,6 +2,33 @@
 
 Ghi mỗi khi sửa; phần trên cùng là bản sắp phát hành.
 
+## v2.2.0 (31/12/2026)
+
+### Giao diện UI v2 & Design System
+- Chuẩn hoá hệ thống token 3 lớp (`design-system/ariko-bot/tokens.json` — primitive → semantic → component) và tách CSS 5 lớp (`tokens`, `themes`, `base`, `layout`, `components`).
+- Đủ 6 chủ đề tương phản cao WCAG AA ≥ 4.5:1 (`light`, `dark`, `cyber`, `cinema`, `contrast`, `simple`), bảo đảm chữ `:hover` luôn đảo màu tương phản với nền hover; khoảng cách giữa mọi vùng giao diện ≥ 16px ở mọi độ rộng (`375 / 768 / 1024 / 1440px`).
+- Thanh trên (`TopBar`) tinh gọn tối đa; thu gọn toàn bộ thanh điều hướng (Rail + Column) vào **1 nút Menu** mở `NavDrawer`; chuyển Tìm nhanh (`Ctrl+K`) vào menu và gom tuỳ chọn Giao diện/Chủ đề/Ngôn ngữ vào Cài đặt.
+- Hệ thống thông báo kép: **Toast** góc dưới-phải và **Chuông + Bảng thông báo** kèm màu sắc theo mức độ (`ok`/`warn`/`err`/`info`) và biểu cảm **Aries Neko** tương ứng; giữ nguyên thanh trạng thái + tiến trình lửa Aries Neko trên trang **Tổng quan** và chế độ kéo-thả **Canvas** có dây nối SVG của Workflow.
+- Đồng bộ 1:1 bảng màu và bán kính bo góc của cả 6 chủ đề sang cửa sổ Rust GPUI (`ui-native/src/theme.rs` + `tools/sync_tokens_rust.py --check`).
+
+### Quay & chụp màn hình cục bộ (`rust/capture` + `/api/capture/*`)
+- Module Rust mới `rust/capture` (`capture.exe`, dùng `windows-capture` v2 giấy phép MIT trên toolchain GNU, 100% cục bộ):
+  - Liệt kê đa màn hình (PerMonitorV2 HiDPI) và cửa sổ đang mở (lọc DWM cloaked & tool window), kèm ảnh thumbnail xem trước.
+  - Chụp màn hình / cửa sổ / vùng chữ nhật ra `.png`, `.jpg`, `.webp`.
+  - Quay **30 / 60 FPS** có **Tạm dừng / Tiếp tục**, chịu được thu nhỏ cửa sổ (giữ frame cuối) và đổi kích thước cửa sổ (letterbox không crash), đồng bộ A/V bằng đồng hồ đơn điệu QPC, tự dò encoder phần cứng chạy thật (`h264_nvenc → h264_qsv → h264_amf → h264_mf → libx264`), ghi `.mkv.part` chống hỏng file rồi remux nguyên tử sang `.mp4`, tuỳ chọn ghi nhật ký chuột `.cursor.json`.
+  - 3 chế độ thu âm không cần driver ảo: âm thanh hệ thống (WASAPI Loopback), âm thanh riêng từng ứng dụng theo PID (Process Loopback trên Windows 10/11), và micro.
+- Máy chủ C# (`ArikoBot.Web/Features/Capture/`): toàn bộ endpoint `/api/capture/*` gắn `[LocalOnly]`, quản lý `capture.exe` qua Windows Job Object (đóng app dừng quay ngay) và kiểm ngưỡng dung lượng đĩa (`507 NOT_ENOUGH_DISK_SPACE`).
+- Giao diện Web React mới (**Dịch → Quay & chụp màn hình**) có chuyển nhanh 1 bấm sang Dịch video / Cắt clip ngắn / Đăng bài, và nâng cấp `ui-native` thay GDI `BitBlt`.
+
+### Tách gói Rust & Bản cài riêng Rust Native (`ArikoBot-Rust-Setup.exe`)
+- Tách module lõi `rust` (`vtcore.dll` + `THIRD-PARTY-RUST.txt`, bắt buộc) và module tuỳ chọn `capture` (`capture.exe`) trong `make_payload.py` & `release.json`.
+- Thêm bản cài web riêng **`ArikoBot-Rust-Setup.exe`** (`#if RUST_EDITION` trong `ArikoBot.WebSetup`): cài `rust + native + capture`, bỏ qua Electron (`desktop`), tự truyền `/RUST` xuống `ArikoBot-Setup.exe`; cửa sổ Setup có thêm mục chọn cấu hình **Chuẩn (Electron) / Rust Native / Trình duyệt** và giữ nguyên toàn bộ hợp đồng nâng cấp cũ.
+- Thẻ **Hệ thống → Máy & dữ liệu → Thành phần** (`ModulesCard.jsx`) hiển thị thêm mục **Gói Rust cục bộ** (`rust`, `native`, `voice`, `capture`) kèm dung lượng và nút tải thêm gói tuỳ chọn.
+
+### Tái cấu trúc mã nguồn & Kiểm thử
+- Tái cấu trúc lõi backend/frontend/Rust (`R1–R4`), thống nhất parser SRT & `vt_scrub` trong `rust/vtcore`, siết an toàn `VtCore.cs`, thêm cổng kiểm tra theo module (`tools/vt-gate.ps1`) và cổng chống rò rỉ (`tools/public-gate.ps1`).
+- Kiểm thử tiền phát hành xanh toàn bộ: `vtcore` (29), `voice` (30), `capture` (18), `ui-native` (315), `.NET` (0 lỗi), Python `unittest` (253/253), `security_test`, `capture_test`, `update_test` (kèm `/RUST`), `websetup_test` (kèm `ArikoBot-Rust-Setup.exe`), `shorts_test`, `compose_test`, `i18n_test`, `sync_tokens_rust --check`, `public-gate` (0 lỗi).
+
 ## v2.1.0 (29/12/2026)
 
 ### Đăng bài và lịch

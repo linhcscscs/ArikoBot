@@ -1,8 +1,8 @@
 /* How the app keeps one account signed in (server: SocialSessions.cs), with "Refresh now". Never shows a token. */
 import { tx } from '../../../i18n/core.js';
+import { when } from '../../../lib/format.js';
 
 const days = t => Math.max(0, Math.ceil((new Date(t) - Date.now()) / 864e5));
-const when = t => new Date(t).toLocaleString(document.documentElement.lang || 'vi'); // as the page's language writes it, not the browser's
 
 export default function Session({ s, busy, onRefresh }) {
   if (!s) return null;

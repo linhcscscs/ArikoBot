@@ -2,7 +2,7 @@
 import { tx, fromServer } from '../i18n/core.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, responseError, sleep, toForm } from '../lib/api.js';
-import { useApp } from '../context.jsx';
+import { useApp } from '../state/AppContext.jsx';
 import { splitRow, mergeRows, wavSeconds, badRow } from '../lib/segments.js';
 import { subPreviewStyle } from '../lib/videoJob.js';
 import Waveform from './Waveform.jsx';

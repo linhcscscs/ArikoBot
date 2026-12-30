@@ -1,10 +1,10 @@
 /* Start-up: which page (#hash, Back / Forward), the update banner, and the frame (shell/Shell.jsx) around the pages. */
 import { tx } from './i18n/core.js';
 import { useCallback, useEffect, useState } from 'react';
-import { AppProvider, useApp } from './context.jsx';
+import { AppProvider, useApp } from './state/AppContext.jsx';
 import { api } from './lib/api.js';
 import Shell, { TABS } from './shell/Shell.jsx';
-import UpdateDialog from './modules/system/settings/UpdateDialog.jsx';
+import UpdateDialog from './shell/overlays/UpdateDialog.jsx';
 import { openUpdate } from './modules/system/settings/UpdateCard.jsx';
 
 const fromHash = () => TABS.find(t => t.id === location.hash.slice(1).split('/')[0])?.id || 'home'; // #guide/video: a part of a page

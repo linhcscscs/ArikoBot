@@ -11,7 +11,7 @@ use gpui_component::{
 };
 use serde_json::Value;
 
-use crate::kit::{self, file_label, from_server, request, text, tx, tx_with, Handoff, Method};
+use crate::kit::{self, file_label, from_server, request, text, tx, tx_with, Handoff, Method, HIDDEN};
 
 struct Overview {
     jobs: Option<Vec<Value>>,
@@ -29,8 +29,6 @@ struct Overview {
     polling: bool,
     _sub: gpui::Subscription,
 }
-
-const HIDDEN: Duration = Duration::from_secs(7);
 
 pub fn new(window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx: &mut Context<Overview>| {

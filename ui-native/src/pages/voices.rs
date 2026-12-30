@@ -12,7 +12,7 @@ use gpui_component::{
 };
 use serde_json::{json, Value};
 
-use crate::kit::{encode, request, request_bytes, said, text, tx, tx_with, Method};
+use crate::kit::{encode, request, request_bytes, said, text, tx, tx_with, Method, HIDDEN};
 use crate::media::{self, Sound, Tracker};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -41,7 +41,6 @@ struct CatalogVoice {
 }
 
 const QUALITIES: &[&str] = &["", "x_low", "low", "medium", "high"];
-const HIDDEN: Duration = Duration::from_secs(7);
 const HIDDEN_PREVIEW: Duration = Duration::from_secs(1);
 
 struct VoicesPage {

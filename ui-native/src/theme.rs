@@ -1,4 +1,4 @@
-//! The web interface's colours (frontend/src/styles.css), so both windows look the same.
+//! The web interface's colours (design-system/ariko-bot/tokens.json), so both windows look the same.
 use gpui::{rgb, App, Hsla, WindowAppearance};
 use gpui_component::{Theme, ThemeMode};
 
@@ -11,13 +11,15 @@ struct Look {
     text: u32,
     mute: u32,
     accent: u32,
+    accent2: u32,
     on_accent: u32,
     err: u32,
+    on_err: u32,
     frame: Frame,
 }
 
-/// The colours of the frame (rail, page column, heading): `--rail`, `--rail-text`, `--rail-on`, `--rail-mark`, `--colbg`,
-/// `--sel`, `--cue` of each `[data-theme]` in frontend/src/styles.css (tokens of docs/design/ui-mockup-c.md).
+/// The colours and radii of the frame (rail, page column, heading): `--rail`, `--rail-text`, `--rail-on`,
+/// `--rail-mark`, `--colbg`, `--sel`, `--cue`, `--r`, `--rc` of each theme in design-system/ariko-bot/tokens.json.
 #[derive(Clone, Copy)]
 pub struct Frame {
     pub rail: u32,
@@ -27,30 +29,53 @@ pub struct Frame {
     pub colbg: u32,
     pub sel: u32,
     pub cue: u32,
+    /// Card/panel corner radius in px (`--r`).
+    pub r: f32,
+    /// Control/button corner radius in px (`--rc`).
+    pub rc: f32,
     /// The mascot looks (light, dark) mark the page title with a short gold cue.
     pub mascot: bool,
 }
 impl gpui::Global for Frame {}
 
-const GOLD: u32 = 0xffd23f;
-const NIGHT: u32 = 0x14213d;
-const fn frame(rail: u32, rail_text: u32, colbg: u32, sel: u32, mascot: bool) -> Frame {
-    Frame { rail, rail_text, rail_on: GOLD, rail_mark: GOLD, colbg, sel, cue: GOLD, mascot }
-}
-
-const LIGHT: Look = Look { dark: false, bg: 0xeef1f6, panel: 0xffffff, panel2: 0xe9edf4, line: 0xcfd6e2, text: NIGHT, mute: 0x56617a, accent: 0x2456c9, on_accent: 0xffffff, err: 0xc02b2b, frame: frame(NIGHT, 0xc3cce0, 0xf7f9fc, 0xe3ebfb, true) };
-const DARK: Look = Look { dark: true, bg: 0x0f1428, panel: 0x1a2244, panel2: 0x232d55, line: 0x36426e, text: 0xe9edf7, mute: 0xa3afcc, accent: 0x6fbbed, on_accent: 0x0b0f1e, err: 0xff8a8a, frame: frame(0x0b0f1e, 0xc3cce0, 0x131936, 0x1f3560, true) };
-/// Flat and quiet: paper, ink, one blue; the rail keeps its ink, marked in sky blue.
+// BEGIN GENERATED TOKENS (tools/sync_tokens_rust.py)
+const LIGHT: Look = Look {
+    dark: false, bg: 0xeef1f6, panel: 0xffffff, panel2: 0xe9edf4, line: 0xcfd6e2,
+    text: 0x14213d, mute: 0x56617a, accent: 0x2456c9, accent2: 0x1c449f, on_accent: 0xffffff,
+    err: 0xc02b2b, on_err: 0xffffff,
+    frame: Frame { rail: 0x14213d, rail_text: 0xc3cce0, rail_on: 0xffd23f, rail_mark: 0xffd23f, colbg: 0xf7f9fc, sel: 0xe3ebfb, cue: 0xffd23f, r: 12.0, rc: 8.0, mascot: true },
+};
+const DARK: Look = Look {
+    dark: true, bg: 0x0f1428, panel: 0x1a2244, panel2: 0x232d55, line: 0x36426e,
+    text: 0xe9edf7, mute: 0xa3afcc, accent: 0x6fbbed, accent2: 0x4fa3dc, on_accent: 0x0b0f1e,
+    err: 0xff8a8a, on_err: 0x0b0f1e,
+    frame: Frame { rail: 0x0b0f1e, rail_text: 0xc3cce0, rail_on: 0xffd23f, rail_mark: 0xffd23f, colbg: 0x131936, sel: 0x1f3560, cue: 0xffd23f, r: 12.0, rc: 8.0, mascot: true },
+};
 const SIMPLE: Look = Look {
-    dark: false, bg: 0xf6f7f9, panel: 0xffffff, panel2: 0xeef0f3, line: 0xc9ced6, text: 0x1c2029, mute: 0x565e6c, accent: 0x1d5bbf, on_accent: 0xffffff, err: 0xc02b2b,
-    frame: Frame { rail: NIGHT, rail_text: 0xc3cce0, rail_on: 0xffffff, rail_mark: 0x6fbbed, colbg: 0xffffff, sel: 0xe4ecfa, cue: 0x1d5bbf, mascot: false },
+    dark: false, bg: 0xf6f7f9, panel: 0xffffff, panel2: 0xeef0f3, line: 0xc9ced6,
+    text: 0x1c2029, mute: 0x565e6c, accent: 0x1d5bbf, accent2: 0x174a9c, on_accent: 0xffffff,
+    err: 0xc02b2b, on_err: 0xffffff,
+    frame: Frame { rail: 0x14213d, rail_text: 0xc3cce0, rail_on: 0xffffff, rail_mark: 0x6fbbed, colbg: 0xffffff, sel: 0xe4ecfa, cue: 0x1d5bbf, r: 6.0, rc: 6.0, mascot: false },
 };
-const CYBER: Look = Look { dark: true, bg: 0x0b0f1e, panel: 0x111830, panel2: 0x19223f, line: 0x2b3a66, text: 0xeaf6ff, mute: 0x8fa3c9, accent: 0x2de2e6, on_accent: 0x0b0f1e, err: 0xff5c8a, frame: frame(0x060913, 0x9fc9e8, 0x0e1428, 0x10394a, false) };
-const CINEMA: Look = Look { dark: true, bg: 0x17120f, panel: 0x221b16, panel2: 0x2c231c, line: 0x4a3b2e, text: 0xf4eadc, mute: 0xb6a591, accent: 0xe9a23b, on_accent: 0x1d150d, err: 0xff8a7a, frame: frame(0x0f0b08, 0xc4b29c, 0x1c1612, 0x3d2d18, false) };
+const CYBER: Look = Look {
+    dark: true, bg: 0x0b0f1e, panel: 0x111830, panel2: 0x19223f, line: 0x2b3a66,
+    text: 0xeaf6ff, mute: 0x8fa3c9, accent: 0x2de2e6, accent2: 0x1fb8bd, on_accent: 0x0b0f1e,
+    err: 0xff5c8a, on_err: 0x0b0f1e,
+    frame: Frame { rail: 0x060913, rail_text: 0x9fc9e8, rail_on: 0x2de2e6, rail_mark: 0x2de2e6, colbg: 0x0e1428, sel: 0x10394a, cue: 0x2de2e6, r: 2.0, rc: 2.0, mascot: false },
+};
+const CINEMA: Look = Look {
+    dark: true, bg: 0x17120f, panel: 0x221b16, panel2: 0x2c231c, line: 0x4a3b2e,
+    text: 0xf4eadc, mute: 0xb6a591, accent: 0xe9a23b, accent2: 0xc9862a, on_accent: 0x1d150d,
+    err: 0xff8a7a, on_err: 0x1d150d,
+    frame: Frame { rail: 0x0f0b08, rail_text: 0xc4b29c, rail_on: 0xe9a23b, rail_mark: 0xe9a23b, colbg: 0x1c1612, sel: 0x3d2d18, cue: 0xe9a23b, r: 6.0, rc: 6.0, mascot: false },
+};
 const CONTRAST: Look = Look {
-    dark: true, bg: 0x000000, panel: 0x000000, panel2: 0x141414, line: 0xffffff, text: 0xffffff, mute: 0xe0e0e0, accent: 0x8fd8ff, on_accent: 0x000000, err: 0xff9090,
-    frame: Frame { rail: 0x000000, rail_text: 0xffffff, rail_on: 0xffeb3b, rail_mark: 0xffeb3b, colbg: 0x000000, sel: 0x003a5c, cue: 0xffeb3b, mascot: false },
+    dark: true, bg: 0x000000, panel: 0x000000, panel2: 0x141414, line: 0xffffff,
+    text: 0xffffff, mute: 0xe0e0e0, accent: 0x8fd8ff, accent2: 0xffffff, on_accent: 0x000000,
+    err: 0xff9090, on_err: 0x000000,
+    frame: Frame { rail: 0x000000, rail_text: 0xffffff, rail_on: 0xffeb3b, rail_mark: 0xffeb3b, colbg: 0x000000, sel: 0x003a5c, cue: 0xffeb3b, r: 4.0, rc: 4.0, mascot: false },
 };
+// END GENERATED TOKENS
 
 fn look(name: &str, system_dark: bool) -> &'static Look {
     match name {
@@ -115,12 +140,13 @@ pub fn apply(name: &str, cx: &mut App) {
     t.muted = c(l.panel2);
     t.muted_foreground = c(l.mute);
     t.primary = c(l.accent);
-    t.primary_hover = c(l.accent);
+    t.primary_hover = c(l.accent2);
     t.primary_foreground = c(l.on_accent);
     t.danger = c(l.err);
+    t.danger_foreground = c(l.on_err);
     t.button_primary = c(l.accent);
-    t.button_primary_hover = c(l.accent);
-    t.button_primary_active = c(l.accent);
+    t.button_primary_hover = c(l.accent2);
+    t.button_primary_active = c(l.accent2);
     t.button_primary_foreground = c(l.on_accent);
     // gpui-component paints buttons, the primary one too, from its resolved tokens, not from the colours above: without
     // this a primary button kept the default theme's black (white in dark) instead of the accent
@@ -142,7 +168,11 @@ mod tests {
         assert_eq!((s.bg, s.accent, s.frame.rail_mark, s.frame.cue), (0xf6f7f9, 0x1d5bbf, 0x6fbbed, 0x1d5bbf));
         assert!(!s.dark && !s.frame.mascot, "simple stays light and has no gold cue whatever Windows uses");
         assert!(look("auto", false).frame.mascot && look("auto", true).frame.mascot, "the default is the mascot look");
-        assert_eq!(look("dark", false).bg, 0x0f1428, "dark follows mockup C");
+        assert_eq!(look("dark", false).bg, 0x0f1428, "dark follows UI v2 tokens.json");
+        let cy = look("cyber", false);
+        assert_eq!((cy.frame.cue, cy.frame.rail_on, cy.frame.r, cy.frame.rc), (0x2de2e6, 0x2de2e6, 2.0, 2.0));
+        let ci = look("cinema", false);
+        assert_eq!((ci.frame.cue, ci.frame.rail_on, ci.frame.r, ci.frame.rc), (0xe9a23b, 0xe9a23b, 6.0, 6.0));
     }
 
     #[test]

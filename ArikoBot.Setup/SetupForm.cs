@@ -10,10 +10,11 @@ sealed class SetupForm : Form
     public int ExitCode = 1; // closed without installing
 
     readonly TextBox target = new(), export = new(), import = new(), token = new() { UseSystemPasswordChar = true };
-    readonly CheckBox desktop = new(), gpu = new(), voice = new(), open = new() { Checked = true };
+    readonly CheckBox desktop = new(), gpu = new(), voice = new(), native = new(), capture = new(), open = new() { Checked = true };
     readonly ComboBox language = new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat };
+    readonly ComboBox edition = new() { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat };
     readonly Label titleLabel = new(), subtitleLabel = new(), versionLabel = new(), found = new();
-    readonly Label deskNote = new(), gpuNote = new(), voiceNote = new();
+    readonly Label deskNote = new(), gpuNote = new(), voiceNote = new(), nativeNote = new(), captureNote = new();
     readonly Label status = new() { AutoEllipsis = true }, eta = new() { AutoEllipsis = true, TextAlign = ContentAlignment.MiddleRight }, disk = new();
     readonly TableLayoutPanel headCols = new();
     readonly Panel rule = new(), body = new(), footer = new(), headerHost = new();
@@ -242,13 +243,42 @@ sealed class SetupForm : Form
         return card;
     }
 
+    void ApplyEdition(string mode)
+    {
+        switch (mode)
+        {
+            case "rust":
+                if (desktop.Enabled) desktop.Checked = false;
+                if (native.Enabled) native.Checked = true;
+                if (capture.Enabled) capture.Checked = true;
+                break;
+            case "browser":
+                if (desktop.Enabled) desktop.Checked = false;
+                if (native.Enabled) native.Checked = false;
+                break;
+            default: // "standard"
+                if (desktop.Enabled) desktop.Checked = true;
+                break;
+        }
+        ShowDiskInfo();
+    }
+
     CardPanel ComponentsCard()
     {
         var (card, rows) = NewCard();
         rows.Controls.Add(Said(Bold(""), "Thành phần cài đặt"), 0, 0);
         var sub = Said(new Label { AutoSize = true }, "Phần dịch chính chạy trên máy luôn được cài sẵn."); sub.ForeColor = t?.Mute ?? SystemColors.GrayText; sub.Tag = "mute";
         wrapLabels.Add(sub); rows.Controls.Add(sub, 0, rows.Controls.Count);
+        edition.Items.Clear();
+        edition.Items.AddRange(["Chuẩn (Electron)", "Rust Native", "Trình duyệt"]);
+        edition.SelectedIndex = opt.RustEdition ? 1 : (opt.Desktop ? 0 : 2);
+        edition.Width = S(220);
+        edition.Margin = new Padding(3, 4, 3, 6);
+        edition.SelectedIndexChanged += (_, _) => ApplyEdition(edition.SelectedIndex switch { 1 => "rust", 2 => "browser", _ => "standard" });
+        rows.Controls.Add(edition, 0, rows.Controls.Count);
         Comp(rows, desktop, deskNote, "Cửa sổ riêng", "Chạy như ứng dụng độc lập, không cần mở trình duyệt.", "desktop.zip", opt.Desktop);
+        Comp(rows, native, nativeNote, "Giao diện Rust", "Cửa sổ desktop nhẹ viết bằng Rust (GPUI).", "native.zip", opt.Native);
+        Comp(rows, capture, captureNote, "Quay màn hình", "Chụp và quay màn hình cục bộ (WGC + âm thanh hệ thống).", "capture.zip", opt.Capture);
         Comp(rows, gpu, gpuNote, "Tăng tốc card NVIDIA", "Nhận dạng giọng nói nhanh hơn nhiều. Chỉ cần khi máy có NVIDIA GPU.", "gpu.zip", opt.Gpu);
         Comp(rows, voice, voiceNote, "Đổi giọng trực tiếp", "Biến đổi giọng nói theo thời gian thực.", "voice.zip", opt.Voice);
         SizeCard(card, rows);
@@ -337,7 +367,7 @@ sealed class SetupForm : Form
     }
     string ModuleNames()
     {
-        var found = new[] { ("app.zip", "Ứng dụng"), ("ui.zip", "Giao diện"), ("runtime.zip", "Python và thư viện"), ("desktop.zip", "Cửa sổ riêng"), ("gpu.zip", "Thư viện card NVIDIA"), ("voice.zip", "Đổi giọng"), ("native.zip", "Giao diện Rust (thử nghiệm)") }
+        var found = new[] { ("app.zip", "Ứng dụng"), ("ui.zip", "Giao diện"), ("runtime.zip", "Python và thư viện"), ("rust.zip", "Lõi Rust"), ("desktop.zip", "Cửa sổ riêng"), ("gpu.zip", "Thư viện card NVIDIA"), ("voice.zip", "Đổi giọng"), ("capture.zip", "Quay màn hình"), ("native.zip", "Giao diện Rust") }
             .Where(m => Options.Parts(m.Item1).Length > 0).Select(m => L(m.Item2)).ToArray();
         return found.Length == 0 ? "" : string.Join(", ", found);
     }
@@ -469,8 +499,10 @@ sealed class SetupForm : Form
         // compressed ones (entries.Length would be the unpacked size, ×2.2 on top of that double-counts) — review P0-5
         try
         {
-            var names = new List<string> { "app.zip", "ui.zip", "runtime.zip" };
+            var names = new List<string> { "app.zip", "ui.zip", "runtime.zip", "rust.zip" };
             if (desktop.Checked) names.Add("desktop.zip");
+            if (native.Checked) names.Add("native.zip");
+            if (capture.Checked) names.Add("capture.zip");
             if (gpu.Checked) names.Add("gpu.zip");
             if (voice.Checked) names.Add("voice.zip");
             var files = names.SelectMany(Options.Parts).ToArray();
@@ -650,8 +682,13 @@ sealed class SetupForm : Form
 
     static void RelaunchApp(string dir, string mode)
     {
-        var exe = Path.Combine(dir, "desktop-app", "VideoTranslator Desktop.exe");
-        if (!string.Equals(mode, "desktop", StringComparison.OrdinalIgnoreCase) || !File.Exists(exe)) exe = Path.Combine(dir, "VideoTranslator.exe");
+        var nativeExe = Path.Combine(dir, "ui-native.exe");
+        var desktopExe = Path.Combine(dir, "desktop-app", "VideoTranslator Desktop.exe");
+        var exe = string.Equals(mode, "native", StringComparison.OrdinalIgnoreCase) && File.Exists(nativeExe)
+            ? nativeExe
+            : string.Equals(mode, "desktop", StringComparison.OrdinalIgnoreCase) && File.Exists(desktopExe)
+                ? desktopExe
+                : Path.Combine(dir, "VideoTranslator.exe");
         if (File.Exists(exe)) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
     }
 
@@ -665,7 +702,8 @@ sealed class SetupForm : Form
             o.Export = export.Text.Trim().Trim('"') is { Length: > 0 } x ? x : null;
             o.Import = import.Text.Trim().Trim('"') is { Length: > 0 } y ? y : null;
             o.Language = lang;
-            o.Desktop = desktop.Checked; o.Gpu = gpu.Checked; o.Voice = voice.Checked;
+            o.Desktop = desktop.Checked; o.Native = native.Checked; o.Capture = capture.Checked; o.Gpu = gpu.Checked; o.Voice = voice.Checked;
+            o.RustEdition = edition.SelectedIndex == 1;
             if (Path.IsPathFullyQualified(o.Target) && (Installer.Running(o.Target).Count > 0 || Installer.Running(Path.Combine(o.Target, "VideoTranslator")).Count > 0)
                 && MessageBox.Show(this, L("Ứng dụng đang chạy và sẽ bị đóng để cài. Việc đang xử lý dở sẽ mất. Tiếp tục?"), L("Cài đặt Ariko Bot"),
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;

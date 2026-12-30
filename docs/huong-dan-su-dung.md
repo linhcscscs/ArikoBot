@@ -142,6 +142,14 @@ Từ 2.0, app nhớ cả **nội dung** của từng file đã bắt đầu dị
 ### Dịch màn hình
 Chỉ có ở **bản cửa sổ riêng** (bản web không hiện mục này). Tab **Dịch màn hình**: bấm **Bắt đầu dịch màn hình**, kéo chuột trên hình để tạo các vùng (tối đa 8), mỗi vùng có ngôn ngữ và **độ trễ** riêng. Bản dịch phủ thẳng lên màn hình chính, chuột và bàn phím đi xuyên qua; chỉnh được cỡ chữ, độ đậm nền; **Ctrl+Shift+T** để ẩn/hiện. Đọc chữ (bộ đọc tự động theo ngôn ngữ, xem **Đọc chữ trên hình theo ngôn ngữ** ở dưới) và dịch (Argos) chạy trên máy; lần đầu mỗi cặp ngôn ngữ cần nạp hoặc tải model. Tick **Dùng AI ngoài để câu dịch hay hơn** để gửi riêng phần chữ cho nhà cung cấp đã chọn ở Hệ thống → Dịch & xuất file. Máy không có card đồ hoạ thì mỗi lần đọc mất vài giây.
 
+### Quay & chụp màn hình
+Chỉ dùng được trên **chính máy chạy ứng dụng** (máy khác trong mạng bị từ chối). Mở **Dịch → Quay & chụp màn hình**:
+
+1. **Chọn nguồn:** chọn toàn màn hình (hỗ trợ đa màn hình và tỉ lệ DPI riêng từng màn), một cửa sổ đang mở (kể cả khi bị cửa sổ khác che một phần), hoặc khoanh **Vùng chữ nhật** cần quay/chụp. Bấm **Làm mới** để cập nhật danh sách cửa sổ và ảnh xem trước.
+2. **Chụp ảnh nhanh:** chọn định dạng `.png`, `.jpg` hoặc `.webp`, tuỳ chọn hiện con trỏ chuột, rồi bấm **Chụp màn hình**. Ảnh được lưu vào thư mục xuất của app.
+3. **Quay video màn hình:** chọn tốc độ khung hình (**30** hoặc **60 FPS**), tuỳ chọn thu **Âm thanh hệ thống**, **Âm thanh riêng cửa sổ** (Windows 10/11) hoặc **Micro**, bật/tắt con trỏ chuột, viền cửa sổ và ghi nhật ký con trỏ (`.cursor.json`). Hỗ trợ **Tạm dừng / Tiếp tục** ngay khi đang quay và tự dừng an toàn khi ổ đĩa sắp đầy.
+4. **Chuyển nhanh sau khi quay:** bấm để đưa thẳng file vừa quay sang **Dịch video**, **Cắt clip ngắn** hoặc **Đăng bài**.
+
 ### Dịch giọng nói
 Tab **Dịch giọng nói**: chọn **Micro** hoặc **Âm thanh máy tính** (bản cửa sổ riêng nghe toàn bộ tiếng máy đang phát; bản web thì chia sẻ một tab và tick “Chia sẻ âm thanh”), chọn ngôn ngữ rồi bấm **Bắt đầu nghe**. Mỗi câu được nhận (Whisper) và dịch (Argos) trên máy khi người nói ngừng một chút. Tuỳ chọn: đọc to bản dịch bằng giọng offline của Windows (trong lúc đọc thì không nghe), phụ đề đè lên màn hình (bản cửa sổ riêng), AI ngoài chỉ nhận chữ. Máy chậm không theo kịp thì bỏ bớt câu cũ; chọn model `tiny` để nhanh hơn.
 
