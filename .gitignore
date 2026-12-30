@@ -12,3 +12,5 @@ release.json
 !VideoTranslator-WebSetup.exe
 native.zip.*
 voice.zip.*
+!ArikoBot-WebSetup.exe
+!ArikoBot-Rust-Setup.exe
