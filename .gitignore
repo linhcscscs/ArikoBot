@@ -9,7 +9,6 @@ runtime.zip.*
 release.json
 
 # the small web installer is committed
-!VideoTranslator-WebSetup.exe
 native.zip.*
 voice.zip.*
 !ArikoBot-WebSetup.exe
