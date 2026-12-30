@@ -1,23 +1,21 @@
-# Cài đặt VideoTranslator (Windows 10/11, 64-bit)
+# Cài đặt Ariko Bot (Windows 10/11, 64-bit)
 
-## Cách cài
+## Chọn bản cài đặt
 
-1. Tải **[VideoTranslator-WebSetup.exe](https://github.com/linhcscscs/VideoTranslator/raw/installer/VideoTranslator-WebSetup.exe)** (vài chục KB).
-2. Chạy file. Windows SmartScreen có thể cảnh báo vì file chưa được ký số: chọn **More info → Run anyway**.
-3. Chờ tải (khoảng 800 MB; máy có card NVIDIA tải thêm gói GPU khoảng 1,4 GB), chọn thư mục cài, xong. Không cần cài Python hay .NET.
+1. **Bản Chuẩn (Electron):** tải **[ArikoBot-WebSetup.exe](https://github.com/linhcscscs/ArikoBot/raw/installer/ArikoBot-WebSetup.exe)** (~150 KB) — đầy đủ giao diện web & cửa sổ Electron.
+2. **Bản Rust Native (gọn nhẹ, khuyến nghị):** tải **[ArikoBot-Rust-Setup.exe](https://github.com/linhcscscs/ArikoBot/raw/installer/ArikoBot-Rust-Setup.exe)** (~150 KB) — dùng cửa sổ Rust GPUI (`ui-native.exe`) + quay/chụp màn hình cục bộ (`capture.exe`), bỏ qua Electron để nhẹ máy hơn.
+
+Chạy file vừa tải (nếu Windows SmartScreen cảnh báo do file chưa ký số: chọn **More info → Run anyway**), chọn thư mục cài và chờ tải xong. Không cần cài Python hay .NET.
 
 Chương trình luôn lấy bản phát hành mới nhất, kiểm tra SHA-256 từng file trước khi cài và xoá file tải tạm sau khi cài xong. Nếu mất mạng giữa chừng, chạy lại: phần đã tải đúng được dùng lại.
-
-## Lưu ý về file này
-
-Repo riêng tư nên lúc bắt đầu cài, chương trình hỏi GitHub token chỉ đọc (quyền Contents = Read-only). Token được lưu mã hoá trên máy bạn và app dùng lại để cập nhật. File exe không chứa sẵn token.
 
 ## Cài im lặng
 
 ```bat
-VideoTranslator-WebSetup.exe /S /D=D:\VideoTranslator /EXPORT=D:\Out /IMPORT=D:\In
+ArikoBot-WebSetup.exe /S /D=D:\ArikoBot /EXPORT=D:\Out /IMPORT=D:\In
+ArikoBot-Rust-Setup.exe /S /D=D:\ArikoBot /EXPORT=D:\Out /IMPORT=D:\In
 ```
 
 ## Không dùng được WebSetup?
 
-Vào [Releases](https://github.com/linhcscscs/VideoTranslator/releases/latest), tải `VideoTranslator-Setup.exe` và `release.json`, mọi file `app.zip.*`, `ui.zip.*`, `runtime.zip.*` của bản mới nhất (thêm `desktop.zip.*`, `gpu.zip.*` nếu cần) vào cùng một thư mục rồi chạy `VideoTranslator-Setup.exe`.
+Vào [Releases](https://github.com/linhcscscs/ArikoBot/releases/latest), tải `ArikoBot-Setup.exe`, `release.json`, mọi file `app.zip.*`, `ui.zip.*`, `runtime.zip.*`, `rust.zip.*` (thêm `desktop.zip.*`, `native.zip.*`, `capture.zip.*`, `voice.zip.*`, `gpu.zip.*` nếu cần) vào cùng một thư mục rồi chạy `ArikoBot-Setup.exe`.
